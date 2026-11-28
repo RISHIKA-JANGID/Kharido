@@ -1,112 +1,151 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import API_URL from "../config";
 
 function Navbar() {
-  const navigate = useNavigate();
-
   const [search, setSearch] = useState("");
   const [cartCount, setCartCount] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const user = JSON.parse(
-    localStorage.getItem("user")
+  const [user, setUser] = useState(
+    JSON.parse(localStorage.getItem("user"))
   );
 
-  useEffect(() => {
-    if (!user?.id) {
+  const navigate = useNavigate();
+
+  const token = localStorage.getItem("token");
+
+  const fetchCartCount = async () => {
+    if (!user?.id || !token) {
       setCartCount(0);
       return;
     }
 
-    const fetchCartCount = async () => {
-      try {
-        const response = await fetch(
-          `http://localhost:5000/api/cart/${user.id}`
-        );
+    try {
+      const response = await fetch(
+        `${API_URL}/api/cart/${user.id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
 
-        const data = await response.json();
+      const data = await response.json();
 
+      if (response.ok) {
         const count =
           data.products?.reduce(
-            (sum, item) =>
-              sum + item.quantity,
+            (total, item) =>
+              total + item.quantity,
             0
           ) || 0;
 
         setCartCount(count);
-      } catch (error) {
-        console.error(
-          "Cart count error:",
-          error
-        );
+      } else {
+        setCartCount(0);
       }
-    };
+    } catch (error) {
+      console.error(
+        "Cart count error:",
+        error
+      );
 
+      setCartCount(0);
+    }
+  };
+
+  useEffect(() => {
     fetchCartCount();
 
-    const interval = setInterval(
-      fetchCartCount,
-      3000
+    const handleCartUpdate = () => {
+      fetchCartCount();
+    };
+
+    const handleStorageChange = () => {
+      setUser(
+        JSON.parse(
+          localStorage.getItem("user")
+        )
+      );
+
+      fetchCartCount();
+    };
+
+    window.addEventListener(
+      "cartUpdated",
+      handleCartUpdate
     );
 
-    return () => clearInterval(interval);
+    window.addEventListener(
+      "storage",
+      handleStorageChange
+    );
+
+    return () => {
+      window.removeEventListener(
+        "cartUpdated",
+        handleCartUpdate
+      );
+
+      window.removeEventListener(
+        "storage",
+        handleStorageChange
+      );
+    };
   }, [user?.id]);
 
   const handleSearch = (event) => {
     event.preventDefault();
 
-    if (!search.trim()) {
-      navigate("/");
+    const value = search.trim();
+
+    if (!value) {
+      navigate("/products");
       return;
     }
 
     navigate(
-      `/?search=${encodeURIComponent(
-        search.trim()
+      `/products?search=${encodeURIComponent(
+        value
       )}`
     );
-
-    setSearch("");
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
 
+    setUser(null);
     setCartCount(0);
-    setMenuOpen(false);
 
     navigate("/login");
   };
 
   return (
     <header className="navbar">
-
-      {/* TOP NAVBAR */}
-
-      <div className="navbar-top">
+      <div className="navbar-container">
+        {/* LOGO */}
 
         <Link
           to="/"
-          className="logo"
+          className="navbar-logo"
         >
           Kharido
         </Link>
 
+        {/* SEARCH */}
+
         <form
-          className="search"
+          className="navbar-search"
           onSubmit={handleSearch}
         >
           <input
             type="text"
-            placeholder="Search Kharido..."
             value={search}
             onChange={(event) =>
-              setSearch(
-                event.target.value
-              )
+              setSearch(event.target.value)
             }
+            placeholder="Search products..."
           />
 
           <button type="submit">
@@ -114,67 +153,32 @@ function Navbar() {
           </button>
         </form>
 
-        <div className="nav-links">
+        {/* NAVIGATION */}
 
-          {user ? (
-            <div className="user-menu">
+        <nav className="navbar-links">
+          <Link to="/">
+            Home
+          </Link>
 
-              <button
-                className="user-button"
-                onClick={() =>
-                  setMenuOpen(!menuOpen)
-                }
-              >
-                👤 {user.name}
-                <span>▼</span>
-              </button>
+          <Link to="/products">
+            Products
+          </Link>
 
-              {menuOpen && (
-                <div className="user-dropdown">
+          {user && (
+            <Link to="/orders">
+              Orders
+            </Link>
+          )}
 
-                  <Link
-                    to="/orders"
-                    onClick={() =>
-                      setMenuOpen(false)
-                    }
-                  >
-                    📦 My Orders
-                  </Link>
-
-                  <Link
-                    to="/cart"
-                    onClick={() =>
-                      setMenuOpen(false)
-                    }
-                  >
-                    🛒 Cart
-                  </Link>
-
-                  <button
-                    onClick={handleLogout}
-                  >
-                    🚪 Logout
-                  </button>
-
-                </div>
-              )}
-
-            </div>
-          ) : (
-            <>
-              <Link to="/login">
-                Login
-              </Link>
-
-              <Link to="/register">
-                Register
-              </Link>
-            </>
+          {user?.role === "admin" && (
+            <Link to="/admin">
+              Admin
+            </Link>
           )}
 
           <Link
             to="/cart"
-            className="cart-link"
+            className="navbar-cart"
           >
             🛒 Cart
 
@@ -185,53 +189,61 @@ function Navbar() {
             )}
           </Link>
 
-        </div>
+          {user ? (
+            <div className="navbar-user">
+              <span>
+                Hi, {user.name}
+              </span>
 
+              <button
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </div>
+          ) : (
+            <Link to="/login">
+              Login
+            </Link>
+          )}
+        </nav>
       </div>
 
+      {/* CATEGORY LINKS */}
 
-      {/* CATEGORY NAVBAR */}
-
-      <div className="navbar-bottom">
-
-        <Link to="/">
-          All
-        </Link>
-
-        <Link to="/?category=Electronics">
+      <div className="navbar-categories">
+        <Link to="/products?category=Electronics">
           Electronics
         </Link>
 
-        <Link to="/?category=Fashion">
+        <Link to="/products?category=Fashion">
           Fashion
         </Link>
 
-        <Link to="/?category=Home">
+        <Link to="/products?category=Home">
           Home
         </Link>
 
-        <Link to="/?category=Beauty">
+        <Link to="/products?category=Beauty">
           Beauty
         </Link>
 
-        <Link to="/?category=Books">
+        <Link to="/products?category=Books">
           Books
         </Link>
 
-        <Link to="/?category=Sports">
+        <Link to="/products?category=Sports">
           Sports
         </Link>
 
-        <Link to="/?category=Grocery">
+        <Link to="/products?category=Grocery">
           Grocery
         </Link>
 
-        <Link to="/?category=Toys">
+        <Link to="/products?category=Toys">
           Toys
         </Link>
-
       </div>
-
     </header>
   );
 }

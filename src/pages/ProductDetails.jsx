@@ -1,6 +1,11 @@
 
+import API_URL from "../config";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams
+} from "react-router-dom";
 
 function ProductDetails() {
   const { id } = useParams();
@@ -10,19 +15,26 @@ function ProductDetails() {
   const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
-    fetch(`http://localhost:5000/api/products/${id}`)
+    fetch(`${API_URL}/api/products/${id}`)
       .then((response) => response.json())
       .then((data) => {
         setProduct(data);
       })
       .catch((error) => {
-        console.error("Error fetching product:", error);
+        console.error(
+          "Error fetching product:",
+          error
+        );
       });
   }, [id]);
 
   const addToCart = async () => {
-    const user = JSON.parse(localStorage.getItem("user"));
-    const token = localStorage.getItem("token");
+    const user = JSON.parse(
+      localStorage.getItem("user")
+    );
+
+    const token =
+      localStorage.getItem("token");
 
     if (!user || !token) {
       alert("Please login first.");
@@ -32,7 +44,7 @@ function ProductDetails() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/cart/${user.id}`,
+        `${API_URL}/api/cart/${user.id}`,
         {
           method: "POST",
           headers: {
@@ -49,20 +61,33 @@ function ProductDetails() {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Unable to add product.");
+        alert(
+          data.message ||
+            "Unable to add product."
+        );
         return;
       }
 
       alert("Product added to cart!");
     } catch (error) {
-      console.error("Add to cart error:", error);
-      alert("Unable to connect to server.");
+      console.error(
+        "Add to cart error:",
+        error
+      );
+
+      alert(
+        "Unable to connect to server."
+      );
     }
   };
 
   const buyNow = async () => {
-    const user = JSON.parse(localStorage.getItem("user"));
-    const token = localStorage.getItem("token");
+    const user = JSON.parse(
+      localStorage.getItem("user")
+    );
+
+    const token =
+      localStorage.getItem("token");
 
     if (!user || !token) {
       alert("Please login first.");
@@ -72,7 +97,7 @@ function ProductDetails() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/cart/${user.id}`,
+        `${API_URL}/api/cart/${user.id}`,
         {
           method: "POST",
           headers: {
@@ -89,14 +114,23 @@ function ProductDetails() {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.message || "Unable to continue.");
+        alert(
+          data.message ||
+            "Unable to continue."
+        );
         return;
       }
 
       navigate("/checkout");
     } catch (error) {
-      console.error("Buy now error:", error);
-      alert("Unable to connect to server.");
+      console.error(
+        "Buy now error:",
+        error
+      );
+
+      alert(
+        "Unable to connect to server."
+      );
     }
   };
 
@@ -112,17 +146,24 @@ function ProductDetails() {
     return (
       <div className="product-loading">
         <h2>Product not found</h2>
-        <Link to="/">Back to Home</Link>
+
+        <Link to="/">
+          Back to Home
+        </Link>
       </div>
     );
   }
 
-  const totalPrice = product.price * quantity;
+  const totalPrice =
+    product.price * quantity;
 
   return (
     <div className="product-details">
       <div className="details-image">
-        <img src={product.image} alt={product.name} />
+        <img
+          src={product.image}
+          alt={product.name}
+        />
 
         {product.discount > 0 && (
           <span className="details-discount">
@@ -143,10 +184,14 @@ function ProductDetails() {
         </div>
 
         <div className="details-price">
-          <strong>₹{product.price}</strong>
+          <strong>
+            ₹{product.price}
+          </strong>
 
           {product.oldPrice && (
-            <span>₹{product.oldPrice}</span>
+            <span>
+              ₹{product.oldPrice}
+            </span>
           )}
         </div>
 
@@ -180,14 +225,19 @@ function ProductDetails() {
               <button
                 onClick={() =>
                   setQuantity(
-                    Math.max(1, quantity - 1)
+                    Math.max(
+                      1,
+                      quantity - 1
+                    )
                   )
                 }
               >
                 −
               </button>
 
-              <strong>{quantity}</strong>
+              <strong>
+                {quantity}
+              </strong>
 
               <button
                 onClick={() =>
@@ -208,11 +258,15 @@ function ProductDetails() {
             </p>
 
             <div className="product-buttons">
-              <button onClick={addToCart}>
+              <button
+                onClick={addToCart}
+              >
                 Add to Cart
               </button>
 
-              <button onClick={buyNow}>
+              <button
+                onClick={buyNow}
+              >
                 Buy Now
               </button>
             </div>

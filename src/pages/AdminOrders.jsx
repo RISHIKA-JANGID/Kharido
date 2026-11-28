@@ -1,40 +1,57 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import API_URL from "../config";
 
-function AdminOrders() {
-  const [orders, setOrders] = useState([]);
+function AdminProducts() {
+  const [products, setProducts] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+
+  const [form, setForm] = useState({
+    name: "",
+    price: "",
+    oldPrice: "",
+    discount: "",
+    rating: "",
+    category: "Electronics",
+    image: "",
+    stock: "",
+    description: ""
+  });
 
   const user = JSON.parse(
     localStorage.getItem("user")
   );
 
-  const token = localStorage.getItem("token");
+  const token =
+    localStorage.getItem("token");
 
-  const fetchOrders = async () => {
+  const fetchProducts = async () => {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/admin/orders",
+        `${API_URL}/api/admin/products`,
         {
           headers: {
-            Authorization: `Bearer ${token}`
+            Authorization:
+              `Bearer ${token}`
           }
         }
       );
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       if (response.ok) {
-        setOrders(data);
+        setProducts(data);
       } else {
         console.error(
           data.message ||
-            "Unable to fetch orders"
+            "Unable to fetch products"
         );
       }
     } catch (error) {
       console.error(
-        "Orders error:",
+        "Products error:",
         error
       );
     }
@@ -42,27 +59,166 @@ function AdminOrders() {
 
   useEffect(() => {
     if (user?.role === "admin") {
-      fetchOrders();
+      fetchProducts();
     }
-  }, []);
+  }, [user?.role]);
 
-  const changeStatus = async (
-    orderId,
-    status
-  ) => {
+  const handleChange = (event) => {
+    setForm({
+      ...form,
+      [event.target.name]:
+        event.target.value
+    });
+  };
+
+  const resetForm = () => {
+    setForm({
+      name: "",
+      price: "",
+      oldPrice: "",
+      discount: "",
+      rating: "",
+      category: "Electronics",
+      image: "",
+      stock: "",
+      description: ""
+    });
+
+    setEditingId(null);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    try {
+      const url = editingId
+        ? `${API_URL}/api/admin/products/${editingId}`
+        : `${API_URL}/api/admin/products`;
+
+      const response = await fetch(url, {
+        method: editingId
+          ? "PUT"
+          : "POST",
+
+        headers: {
+          "Content-Type":
+            "application/json",
+
+          Authorization:
+            `Bearer ${token}`
+        },
+
+        body: JSON.stringify({
+          ...form,
+
+          price:
+            Number(form.price),
+
+          oldPrice:
+            Number(form.oldPrice),
+
+          discount:
+            Number(form.discount),
+
+          rating:
+            Number(form.rating),
+
+          stock:
+            Number(form.stock)
+        })
+      });
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        alert(
+          data.message ||
+            "Something went wrong"
+        );
+        return;
+      }
+
+      alert(
+        editingId
+          ? "Product updated successfully"
+          : "Product added successfully"
+      );
+
+      resetForm();
+
+      fetchProducts();
+    } catch (error) {
+      console.error(
+        "Save product error:",
+        error
+      );
+
+      alert(
+        "Unable to save product"
+      );
+    }
+  };
+
+  const editProduct = (product) => {
+    setEditingId(product._id);
+
+    setForm({
+      name:
+        product.name || "",
+
+      price:
+        product.price || "",
+
+      oldPrice:
+        product.oldPrice || "",
+
+      discount:
+        product.discount || "",
+
+      rating:
+        product.rating || "",
+
+      category:
+        product.category ||
+        "Electronics",
+
+      image:
+        product.image || "",
+
+      stock:
+        product.stock || "",
+
+      description:
+        product.description || ""
+    });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  };
+
+  const deleteProduct = async (id) => {
+    const confirmDelete =
+      window.confirm(
+        "Are you sure you want to delete this product?"
+      );
+
+    if (!confirmDelete) {
+      return;
+    }
+
     try {
       const response = await fetch(
-        `http://localhost:5000/api/admin/orders/${orderId}/status`,
+        `${API_URL}/api/admin/products/${id}`,
         {
-          method: "PUT",
+          method: "DELETE",
+
           headers: {
-            "Content-Type":
-              "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            status
-          })
+            Authorization:
+              `Bearer ${token}`
+          }
         }
       );
 
@@ -72,29 +228,32 @@ function AdminOrders() {
       if (!response.ok) {
         alert(
           data.message ||
-            "Unable to update status"
+            "Unable to delete product"
         );
         return;
       }
 
       alert(
-        "Order status updated"
+        "Product deleted successfully"
       );
 
-      fetchOrders();
+      fetchProducts();
     } catch (error) {
       console.error(
-        "Status update error:",
+        "Delete product error:",
         error
       );
 
       alert(
-        "Unable to update order status"
+        "Unable to delete product"
       );
     }
   };
 
-  if (!user || user.role !== "admin") {
+  if (
+    !user ||
+    user.role !== "admin"
+  ) {
     return (
       <div className="admin-page">
         <h2>Access Denied</h2>
@@ -111,13 +270,15 @@ function AdminOrders() {
   }
 
   return (
-    <div className="admin-orders">
+    <div className="admin-products">
       <div className="admin-page-header">
         <div>
-          <h1>Manage Orders</h1>
+          <h1>
+            Manage Products
+          </h1>
 
           <p>
-            View and manage customer orders
+            Add, edit and delete products
           </p>
         </div>
 
@@ -126,238 +287,207 @@ function AdminOrders() {
         </Link>
       </div>
 
-      {orders.length === 0 ? (
-        <div className="admin-empty">
-          <h2>
-            No orders yet
-          </h2>
+      <form
+        className="admin-product-form"
+        onSubmit={handleSubmit}
+      >
+        <h2>
+          {editingId
+            ? "Edit Product"
+            : "Add New Product"}
+        </h2>
+
+        <div className="admin-form-grid">
+          <input
+            name="name"
+            value={form.name}
+            onChange={handleChange}
+            placeholder="Product name"
+            required
+          />
+
+          <input
+            name="price"
+            type="number"
+            value={form.price}
+            onChange={handleChange}
+            placeholder="Price"
+            required
+          />
+
+          <input
+            name="oldPrice"
+            type="number"
+            value={form.oldPrice}
+            onChange={handleChange}
+            placeholder="Old price"
+          />
+
+          <input
+            name="discount"
+            type="number"
+            value={form.discount}
+            onChange={handleChange}
+            placeholder="Discount %"
+          />
+
+          <input
+            name="rating"
+            type="number"
+            step="0.1"
+            value={form.rating}
+            onChange={handleChange}
+            placeholder="Rating"
+          />
+
+          <select
+            name="category"
+            value={form.category}
+            onChange={handleChange}
+          >
+            <option>
+              Electronics
+            </option>
+
+            <option>
+              Fashion
+            </option>
+
+            <option>
+              Home
+            </option>
+
+            <option>
+              Beauty
+            </option>
+
+            <option>
+              Books
+            </option>
+
+            <option>
+              Sports
+            </option>
+
+            <option>
+              Grocery
+            </option>
+
+            <option>
+              Toys
+            </option>
+          </select>
+
+          <input
+            name="stock"
+            type="number"
+            value={form.stock}
+            onChange={handleChange}
+            placeholder="Stock"
+            required
+          />
+
+          <input
+            name="image"
+            value={form.image}
+            onChange={handleChange}
+            placeholder="Image URL"
+            required
+          />
         </div>
-      ) : (
-        <div className="admin-orders-list">
-          {orders.map((order) => (
-            <div
-              className="admin-order-card"
-              key={order._id}
+
+        <textarea
+          name="description"
+          value={form.description}
+          onChange={handleChange}
+          placeholder="Product description"
+          rows="4"
+        />
+
+        <div className="admin-form-buttons">
+          <button type="submit">
+            {editingId
+              ? "Update Product"
+              : "Add Product"}
+          </button>
+
+          {editingId && (
+            <button
+              type="button"
+              className="cancel-button"
+              onClick={resetForm}
             >
-              {/* HEADER */}
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
 
-              <div className="admin-order-header">
-                <div>
+      <div className="admin-products-list">
+        <h2>
+          All Products ({products.length})
+        </h2>
+
+        <div className="admin-product-table">
+          {products.map(
+            (product) => (
+              <div
+                className="admin-product-row"
+                key={product._id}
+              >
+                <img
+                  src={product.image}
+                  alt={product.name}
+                />
+
+                <div className="admin-product-details">
+                  <h3>
+                    {product.name}
+                  </h3>
+
+                  <p>
+                    {product.category}
+                  </p>
+
+                  <strong>
+                    ₹{product.price}
+                  </strong>
+
                   <span>
-                    Order ID
+                    Stock:{" "}
+                    {product.stock}
                   </span>
-
-                  <strong>
-                    {order._id}
-                  </strong>
                 </div>
 
-                <div>
-                  <span>
-                    Total
-                  </span>
-
-                  <strong>
-                    ₹{order.totalAmount}
-                  </strong>
-                </div>
-              </div>
-
-              <p>
-                Ordered on{" "}
-                {new Date(
-                  order.createdAt
-                ).toLocaleDateString(
-                  "en-IN",
-                  {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric"
-                  }
-                )}
-              </p>
-
-              {/* PAYMENT */}
-
-              <div className="admin-payment-info">
-                <div>
-                  <span>
-                    Payment Method
-                  </span>
-
-                  <strong>
-                    {order.paymentMethod ||
-                      "Cash on Delivery"}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>
-                    Payment Status
-                  </span>
-
-                  <strong
-                    className={
-                      order.paymentStatus ===
-                      "Paid"
-                        ? "payment-paid"
-                        : order.paymentStatus ===
-                          "Failed"
-                        ? "payment-failed"
-                        : "payment-pending"
-                    }
-                  >
-                    {order.paymentStatus ||
-                      "Pending"}
-                  </strong>
-                </div>
-              </div>
-
-              {/* PRODUCTS */}
-
-              <div className="admin-order-products">
-                {order.products.map(
-                  (item) => (
-                    <div
-                      className="admin-order-product"
-                      key={item._id}
-                    >
-                      <img
-                        src={
-                          item.productId
-                            ?.image
-                        }
-                        alt={
-                          item.productId
-                            ?.name ||
-                          "Product"
-                        }
-                      />
-
-                      <div>
-                        <h3>
-                          {
-                            item.productId
-                              ?.name
-                          }
-                        </h3>
-
-                        <p>
-                          ₹{item.price} ×{" "}
-                          {item.quantity}
-                        </p>
-
-                        <strong>
-                          Subtotal: ₹
-                          {item.price *
-                            item.quantity}
-                        </strong>
-                      </div>
-                    </div>
-                  )
-                )}
-              </div>
-
-              {/* CUSTOMER + STATUS */}
-
-              <div className="admin-order-bottom">
-                <div>
-                  <strong>
-                    Customer
-                  </strong>
-
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        ?.name
-                    }
-                  </p>
-
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        ?.phone
-                    }
-                  </p>
-
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        ?.address
-                    }
-                  </p>
-
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        ?.city
-                    }
-                    ,{" "}
-                    {
-                      order
-                        .shippingAddress
-                        ?.state
-                    }
-                  </p>
-
-                  <p>
-                    Pincode:{" "}
-                    {
-                      order
-                        .shippingAddress
-                        ?.pincode
-                    }
-                  </p>
-                </div>
-
-                <div>
-                  <strong>
-                    Order Status
-                  </strong>
-
-                  <select
-                    value={
-                      order.status
-                    }
-                    onChange={(event) =>
-                      changeStatus(
-                        order._id,
-                        event.target.value
+                <div className="admin-product-actions">
+                  <button
+                    onClick={() =>
+                      editProduct(
+                        product
                       )
                     }
                   >
-                    <option value="Pending">
-                      Pending
-                    </option>
+                    Edit
+                  </button>
 
-                    <option value="Confirmed">
-                      Confirmed
-                    </option>
-
-                    <option value="Shipped">
-                      Shipped
-                    </option>
-
-                    <option value="Delivered">
-                      Delivered
-                    </option>
-
-                    <option value="Cancelled">
-                      Cancelled
-                    </option>
-                  </select>
+                  <button
+                    className="delete-button"
+                    onClick={() =>
+                      deleteProduct(
+                        product._id
+                      )
+                    }
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-export default AdminOrders;
+export default AdminProducts;

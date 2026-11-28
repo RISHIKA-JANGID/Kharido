@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import API_URL from "../config";
 
 function Checkout() {
   const navigate = useNavigate();
@@ -13,14 +14,15 @@ function Checkout() {
 
   const [cart, setCart] = useState(null);
 
-  const [address, setAddress] = useState({
-    name: "",
-    phone: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: ""
-  });
+  const [address, setAddress] =
+    useState({
+      name: "",
+      phone: "",
+      address: "",
+      city: "",
+      state: "",
+      pincode: ""
+    });
 
   const [paymentMethod, setPaymentMethod] =
     useState("Cash on Delivery");
@@ -37,7 +39,7 @@ function Checkout() {
           localStorage.getItem("token");
 
         const response = await fetch(
-          `http://localhost:5000/api/cart/${userId}`,
+          `${API_URL}/api/cart/${userId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -123,32 +125,27 @@ function Checkout() {
         localStorage.getItem("token");
 
       const products =
-        cart.products.map(
-          (item) => ({
-            productId:
-              item.productId._id,
-            quantity:
-              item.quantity
-          })
-        );
+        cart.products.map((item) => ({
+          productId:
+            item.productId._id,
+          quantity:
+            item.quantity
+        }));
 
       const response = await fetch(
-        "http://localhost:5000/api/orders",
+        `${API_URL}/api/orders`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
+            "Content-Type":
+              "application/json",
+            Authorization:
+              `Bearer ${token}`
           },
           body: JSON.stringify({
             userId,
             products,
             paymentMethod,
-            paymentStatus:
-              paymentMethod ===
-              "Cash on Delivery"
-                ? "Pending"
-                : "Paid",
             shippingAddress:
               address
           })
@@ -190,9 +187,7 @@ function Checkout() {
       <div className="checkout">
         <h1>Checkout</h1>
 
-        <p>
-          Please login to continue.
-        </p>
+        <p>Please login first.</p>
 
         <button
           onClick={() =>
@@ -213,26 +208,6 @@ function Checkout() {
     );
   }
 
-  if (cart.products.length === 0) {
-    return (
-      <div className="checkout">
-        <h1>Checkout</h1>
-
-        <p>
-          Your cart is empty.
-        </p>
-
-        <button
-          onClick={() =>
-            navigate("/")
-          }
-        >
-          Continue Shopping
-        </button>
-      </div>
-    );
-  }
-
   const total = cart.products.reduce(
     (sum, item) =>
       sum +
@@ -245,11 +220,11 @@ function Checkout() {
     <div className="checkout">
       <h1>Checkout</h1>
 
-      <form
-        className="checkout-container"
-        onSubmit={placeOrder}
-      >
-        <div className="checkout-form">
+      <div className="checkout-container">
+        <form
+          className="checkout-form"
+          onSubmit={placeOrder}
+        >
           <h2>Shipping Address</h2>
 
           <input
@@ -262,7 +237,7 @@ function Checkout() {
           />
 
           <input
-            type="tel"
+            type="text"
             name="phone"
             placeholder="10-digit Phone Number"
             value={address.phone}
@@ -273,7 +248,7 @@ function Checkout() {
 
           <textarea
             name="address"
-            placeholder="Full Address"
+            placeholder="Address"
             value={address.address}
             onChange={handleChange}
             required
@@ -307,9 +282,7 @@ function Checkout() {
             required
           />
 
-          <h2 className="payment-heading">
-            Payment Method
-          </h2>
+          <h2>Payment Method</h2>
 
           <label className="payment-option">
             <input
@@ -348,7 +321,17 @@ function Checkout() {
 
             Card / UPI
           </label>
-        </div>
+
+          <button
+            type="submit"
+            className="place-order-button"
+            disabled={loading}
+          >
+            {loading
+              ? "Placing Order..."
+              : "Place Order"}
+          </button>
+        </form>
 
         <div className="checkout-summary">
           <h2>Order Summary</h2>
@@ -362,15 +345,18 @@ function Checkout() {
                 }
               >
                 <span>
-                  {item.productId.name} ×{" "}
-                  {item.quantity}
+                  {
+                    item.productId
+                      .name
+                  }{" "}
+                  × {item.quantity}
                 </span>
 
-                <span>
+                <strong>
                   ₹
                   {item.productId.price *
                     item.quantity}
-                </span>
+                </strong>
               </div>
             )
           )}
@@ -383,18 +369,8 @@ function Checkout() {
               ₹{total}
             </strong>
           </div>
-
-          <button
-            type="submit"
-            className="place-order-button"
-            disabled={loading}
-          >
-            {loading
-              ? "Placing Order..."
-              : "Place Order"}
-          </button>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

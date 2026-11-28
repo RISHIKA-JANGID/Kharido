@@ -1,94 +1,95 @@
 
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import ProductCard from "./ProductCard";
+import {
+  useEffect,
+  useState
+} from "react";
+import {
+  useSearchParams
+} from "react-router-dom";
+import ProductCard from "../components/ProductCard";
+import API_URL from "../config";
 
 function Products() {
-  const [products, setProducts] = useState([]);
+  const [products, setProducts] =
+    useState([]);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [error, setError] =
+    useState("");
 
   const [searchParams, setSearchParams] =
     useSearchParams();
 
-  const searchFromUrl =
+  const searchQuery =
     searchParams.get("search") || "";
 
-  const categoryFromUrl =
-    searchParams.get("category") || "All";
+  const category =
+    searchParams.get("category") || "";
 
-  const sortFromUrl =
-    searchParams.get("sort") || "default";
+  const sort =
+    searchParams.get("sort") || "";
 
-  const [search, setSearch] =
-    useState(searchFromUrl);
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-  const [category, setCategory] =
-    useState(categoryFromUrl);
+      const response = await fetch(
+        `${API_URL}/api/products`
+      );
 
-  const [sort, setSort] =
-    useState(sortFromUrl);
+      const data =
+        await response.json();
 
-  useEffect(() => {
-    fetch(
-      "http://localhost:5000/api/products"
-    )
-      .then((response) =>
-        response.json()
-      )
-      .then((data) => {
-        setProducts(data);
-      })
-      .catch((error) => {
-        console.error(
-          "Error fetching products:",
-          error
+      if (!response.ok) {
+        throw new Error(
+          data.message ||
+            "Unable to fetch products"
         );
-      });
-  }, []);
+      }
+
+      setProducts(data);
+    } catch (error) {
+      console.error(
+        "Products error:",
+        error
+      );
+
+      setError(
+        "Unable to load products. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    setSearch(searchFromUrl);
-    setCategory(categoryFromUrl);
-    setSort(sortFromUrl);
-  }, [
-    searchFromUrl,
-    categoryFromUrl,
-    sortFromUrl
-  ]);
-
-  const categories = [
-    "All",
-    "Electronics",
-    "Fashion",
-    "Home",
-    "Beauty",
-    "Books",
-    "Sports",
-    "Grocery",
-    "Toys"
-  ];
+    fetchProducts();
+  }, []);
 
   let filteredProducts =
     products.filter((product) => {
-
       const matchesSearch =
+        !searchQuery ||
         product.name
-          .toLowerCase()
+          ?.toLowerCase()
           .includes(
-            search.toLowerCase()
+            searchQuery.toLowerCase()
           );
 
       const matchesCategory =
-        category === "All" ||
-        product.category ===
-          category;
+        !category ||
+        product.category
+          ?.toLowerCase() ===
+          category.toLowerCase();
 
       return (
         matchesSearch &&
         matchesCategory
       );
     });
-
-  /* SORT PRODUCTS */
 
   if (sort === "price-low") {
     filteredProducts.sort(
@@ -107,274 +108,192 @@ function Products() {
   if (sort === "rating") {
     filteredProducts.sort(
       (a, b) =>
-        b.rating - a.rating
+        (b.rating || 0) -
+        (a.rating || 0)
     );
   }
 
   if (sort === "discount") {
     filteredProducts.sort(
       (a, b) =>
-        b.discount - a.discount
+        (b.discount || 0) -
+        (a.discount || 0)
     );
   }
 
-  const handleCategory = (item) => {
-
-    const params =
-      new URLSearchParams(
-        searchParams
-      );
-
-    if (item === "All") {
-      params.delete("category");
-    } else {
-      params.set(
-        "category",
-        item
-      );
-    }
-
-    setSearchParams(params);
-  };
-
-  const handleSearch = (event) => {
-
-    const value =
-      event.target.value;
-
-    const params =
-      new URLSearchParams(
-        searchParams
-      );
-
-    if (value.trim()) {
-      params.set(
-        "search",
-        value
-      );
-    } else {
-      params.delete("search");
-    }
-
-    setSearchParams(params);
-  };
-
   const handleSort = (event) => {
-
     const value =
       event.target.value;
 
-    const params =
+    const newParams =
       new URLSearchParams(
         searchParams
       );
 
-    if (value === "default") {
-      params.delete("sort");
-    } else {
-      params.set(
+    if (value) {
+      newParams.set(
         "sort",
         value
       );
+    } else {
+      newParams.delete("sort");
     }
 
-    setSearchParams(params);
+    setSearchParams(newParams);
   };
 
   const clearFilters = () => {
-    setSearch("");
-    setCategory("All");
-    setSort("default");
     setSearchParams({});
   };
 
-  return (
-    <section className="products">
-
-      <h2>
-        Featured Products
-      </h2>
-
-      <p className="products-subtitle">
-        Discover our most popular
-        products
-      </p>
-
-
-      {/* SEARCH */}
-
-      <div className="product-search">
-
-        <input
-          type="text"
-          placeholder="Search products..."
-          value={search}
-          onChange={
-            handleSearch
-          }
-        />
-
-        {search && (
-          <button
-            onClick={() => {
-
-              const params =
-                new URLSearchParams(
-                  searchParams
-                );
-
-              params.delete(
-                "search"
-              );
-
-              setSearchParams(
-                params
-              );
-            }}
-          >
-            ×
-          </button>
-        )}
-
-      </div>
-
-
-      {/* CATEGORIES */}
-
-      <div className="product-filters">
-
-        {categories.map(
-          (item) => (
-            <button
-              key={item}
-              className={
-                category === item
-                  ? "active"
-                  : ""
-              }
-              onClick={() =>
-                handleCategory(
-                  item
-                )
-              }
-            >
-              {item}
-            </button>
-          )
-        )}
-
-      </div>
-
-
-      {/* SORT */}
-
-      <div className="product-toolbar">
-
-        <p>
-          {filteredProducts.length}{" "}
-          products found
-        </p>
-
-        <select
-          value={sort}
-          onChange={handleSort}
-        >
-          <option value="default">
-            Sort By
-          </option>
-
-          <option value="price-low">
-            Price: Low to High
-          </option>
-
-          <option value="price-high">
-            Price: High to Low
-          </option>
-
-          <option value="rating">
-            Customer Rating
-          </option>
-
-          <option value="discount">
-            Discount
-          </option>
-        </select>
-
-      </div>
-
-
-      {/* PRODUCTS */}
-
-      {filteredProducts.length >
-      0 ? (
-
-        <div className="product-container">
-
-          {filteredProducts.map(
-            (product) => (
-              <ProductCard
-                key={
-                  product._id
-                }
-                id={
-                  product._id
-                }
-                name={
-                  product.name
-                }
-                category={
-                  product.category
-                }
-                price={
-                  product.price
-                }
-                oldPrice={
-                  product.oldPrice
-                }
-                discount={
-                  product.discount
-                }
-                rating={
-                  product.rating
-                }
-                image={
-                  product.image
-                }
-                stock={
-                  product.stock
-                }
-              />
-            )
-          )}
-
+  if (loading) {
+    return (
+      <div className="products-page">
+        <div className="products-loading">
+          <h2>
+            Loading products...
+          </h2>
         </div>
+      </div>
+    );
+  }
 
-      ) : (
+  if (error) {
+    return (
+      <div className="products-page">
+        <div className="products-error">
+          <h2>
+            {error}
+          </h2>
 
-        <div className="no-products">
+          <button
+            onClick={fetchProducts}
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-          <h3>
-            No products found
-          </h3>
+  return (
+    <div className="products-page">
+      <div className="products-header">
+        <div>
+          <h1>
+            {category
+              ? `${category} Products`
+              : searchQuery
+              ? `Search results for "${searchQuery}"`
+              : "All Products"}
+          </h1>
 
           <p>
-            Try another search
-            or category.
+            {filteredProducts.length}{" "}
+            product
+            {filteredProducts.length !==
+            1
+              ? "s"
+              : ""}
           </p>
+        </div>
+
+        <div className="products-sort">
+          <label htmlFor="sort">
+            Sort by:
+          </label>
+
+          <select
+            id="sort"
+            value={sort}
+            onChange={handleSort}
+          >
+            <option value="">
+              Default
+            </option>
+
+            <option value="price-low">
+              Price: Low to High
+            </option>
+
+            <option value="price-high">
+              Price: High to Low
+            </option>
+
+            <option value="rating">
+              Rating
+            </option>
+
+            <option value="discount">
+              Discount
+            </option>
+          </select>
+        </div>
+      </div>
+
+      {(searchQuery ||
+        category ||
+        sort) && (
+        <div className="products-filters">
+          {searchQuery && (
+            <span>
+              Search:{" "}
+              {searchQuery}
+            </span>
+          )}
+
+          {category && (
+            <span>
+              Category:{" "}
+              {category}
+            </span>
+          )}
+
+          {sort && (
+            <span>
+              Sorted
+            </span>
+          )}
 
           <button
-            onClick={
-              clearFilters
-            }
+            onClick={clearFilters}
           >
             Clear Filters
           </button>
-
         </div>
-
       )}
 
-    </section>
+      {filteredProducts.length ===
+      0 ? (
+        <div className="products-empty">
+          <h2>
+            No products found
+          </h2>
+
+          <p>
+            Try another search or
+            category.
+          </p>
+
+          <button
+            onClick={clearFilters}
+          >
+            View All Products
+          </button>
+        </div>
+      ) : (
+        <div className="products-grid">
+          {filteredProducts.map(
+            (product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+              />
+            )
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

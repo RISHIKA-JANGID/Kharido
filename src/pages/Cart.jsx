@@ -1,12 +1,16 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import API_URL from "../config";
 
 function Cart() {
   const navigate = useNavigate();
   const [cart, setCart] = useState(null);
 
-  const user = JSON.parse(localStorage.getItem("user"));
+  const user = JSON.parse(
+    localStorage.getItem("user")
+  );
+
   const userId = user?.id;
 
   useEffect(() => {
@@ -14,10 +18,11 @@ function Cart() {
 
     const fetchCart = async () => {
       try {
-        const token = localStorage.getItem("token");
+        const token =
+          localStorage.getItem("token");
 
         const response = await fetch(
-          `http://localhost:5000/api/cart/${userId}`,
+          `${API_URL}/api/cart/${userId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -31,11 +36,15 @@ function Cart() {
           setCart(data);
         } else {
           console.error(
-            data.message || "Unable to fetch cart"
+            data.message ||
+              "Unable to fetch cart"
           );
         }
       } catch (error) {
-        console.error("Error fetching cart:", error);
+        console.error(
+          "Error fetching cart:",
+          error
+        );
       }
     };
 
@@ -47,10 +56,11 @@ function Cart() {
     quantity
   ) => {
     try {
-      const token = localStorage.getItem("token");
+      const token =
+        localStorage.getItem("token");
 
       const response = await fetch(
-        `http://localhost:5000/api/cart/${userId}/${productId}`,
+        `${API_URL}/api/cart/${userId}/${productId}`,
         {
           method: "PUT",
           headers: {
@@ -79,12 +89,15 @@ function Cart() {
     }
   };
 
-  const removeProduct = async (productId) => {
+  const removeProduct = async (
+    productId
+  ) => {
     try {
-      const token = localStorage.getItem("token");
+      const token =
+        localStorage.getItem("token");
 
       const response = await fetch(
-        `http://localhost:5000/api/cart/${userId}/${productId}`,
+        `${API_URL}/api/cart/${userId}/${productId}`,
         {
           method: "DELETE",
           headers: {
@@ -122,7 +135,9 @@ function Cart() {
           </p>
 
           <button
-            onClick={() => navigate("/login")}
+            onClick={() =>
+              navigate("/login")
+            }
           >
             Login
           </button>
@@ -148,7 +163,9 @@ function Cart() {
           <p>Your cart is empty.</p>
 
           <button
-            onClick={() => navigate("/")}
+            onClick={() =>
+              navigate("/")
+            }
           >
             Continue Shopping
           </button>
@@ -165,11 +182,12 @@ function Cart() {
     0
   );
 
-  const totalItems = cart.products.reduce(
-    (sum, item) =>
-      sum + item.quantity,
-    0
-  );
+  const totalItems =
+    cart.products.reduce(
+      (sum, item) =>
+        sum + item.quantity,
+      0
+    );
 
   return (
     <div className="cart">
@@ -184,8 +202,12 @@ function Cart() {
             >
               <div className="cart-image">
                 <img
-                  src={item.productId.image}
-                  alt={item.productId.name}
+                  src={
+                    item.productId.image
+                  }
+                  alt={
+                    item.productId.name
+                  }
                 />
               </div>
 
@@ -195,11 +217,18 @@ function Cart() {
                 </h2>
 
                 <p className="cart-category">
-                  {item.productId.category}
+                  {
+                    item.productId
+                      .category
+                  }
                 </p>
 
                 <p className="cart-price">
-                  ₹{item.productId.price}
+                  ₹
+                  {
+                    item.productId
+                      .price
+                  }
                 </p>
 
                 <div className="quantity-controls">

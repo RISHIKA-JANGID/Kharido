@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import API_URL from "../config";
 
 function AdminProducts() {
   const [products, setProducts] = useState([]);
@@ -22,30 +23,37 @@ function AdminProducts() {
     localStorage.getItem("user")
   );
 
-  const token = localStorage.getItem("token");
+  const token =
+    localStorage.getItem("token");
 
   const fetchProducts = async () => {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/admin/products",
+        `${API_URL}/api/admin/products`,
         {
           headers: {
-            Authorization: `Bearer ${token}`
+            Authorization:
+              `Bearer ${token}`
           }
         }
       );
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       if (response.ok) {
         setProducts(data);
       } else {
         console.error(
-          data.message || "Unable to fetch products"
+          data.message ||
+            "Unable to fetch products"
         );
       }
     } catch (error) {
-      console.error("Products error:", error);
+      console.error(
+        "Products error:",
+        error
+      );
     }
   };
 
@@ -53,12 +61,13 @@ function AdminProducts() {
     if (user?.role === "admin") {
       fetchProducts();
     }
-  }, []);
+  }, [user?.role]);
 
   const handleChange = (event) => {
     setForm({
       ...form,
-      [event.target.name]: event.target.value
+      [event.target.name]:
+        event.target.value
     });
   };
 
@@ -83,28 +92,44 @@ function AdminProducts() {
 
     try {
       const url = editingId
-        ? `http://localhost:5000/api/admin/products/${editingId}`
-        : "http://localhost:5000/api/admin/products";
+        ? `${API_URL}/api/admin/products/${editingId}`
+        : `${API_URL}/api/admin/products`;
 
       const response = await fetch(url, {
-        method: editingId ? "PUT" : "POST",
+        method: editingId
+          ? "PUT"
+          : "POST",
 
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
+          "Content-Type":
+            "application/json",
+
+          Authorization:
+            `Bearer ${token}`
         },
 
         body: JSON.stringify({
           ...form,
-          price: Number(form.price),
-          oldPrice: Number(form.oldPrice),
-          discount: Number(form.discount),
-          rating: Number(form.rating),
-          stock: Number(form.stock)
+
+          price:
+            Number(form.price),
+
+          oldPrice:
+            Number(form.oldPrice),
+
+          discount:
+            Number(form.discount),
+
+          rating:
+            Number(form.rating),
+
+          stock:
+            Number(form.stock)
         })
       });
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       if (!response.ok) {
         alert(
@@ -129,7 +154,9 @@ function AdminProducts() {
         error
       );
 
-      alert("Unable to save product");
+      alert(
+        "Unable to save product"
+      );
     }
   };
 
@@ -137,16 +164,33 @@ function AdminProducts() {
     setEditingId(product._id);
 
     setForm({
-      name: product.name || "",
-      price: product.price || "",
-      oldPrice: product.oldPrice || "",
-      discount: product.discount || "",
-      rating: product.rating || "",
+      name:
+        product.name || "",
+
+      price:
+        product.price || "",
+
+      oldPrice:
+        product.oldPrice || "",
+
+      discount:
+        product.discount || "",
+
+      rating:
+        product.rating || "",
+
       category:
-        product.category || "Electronics",
-      image: product.image || "",
-      stock: product.stock || "",
-      description: product.description || ""
+        product.category ||
+        "Electronics",
+
+      image:
+        product.image || "",
+
+      stock:
+        product.stock || "",
+
+      description:
+        product.description || ""
     });
 
     window.scrollTo({
@@ -156,9 +200,10 @@ function AdminProducts() {
   };
 
   const deleteProduct = async (id) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this product?"
-    );
+    const confirmDelete =
+      window.confirm(
+        "Are you sure you want to delete this product?"
+      );
 
     if (!confirmDelete) {
       return;
@@ -166,17 +211,19 @@ function AdminProducts() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/admin/products/${id}`,
+        `${API_URL}/api/admin/products/${id}`,
         {
           method: "DELETE",
 
           headers: {
-            Authorization: `Bearer ${token}`
+            Authorization:
+              `Bearer ${token}`
           }
         }
       );
 
-      const data = await response.json();
+      const data =
+        await response.json();
 
       if (!response.ok) {
         alert(
@@ -197,11 +244,16 @@ function AdminProducts() {
         error
       );
 
-      alert("Unable to delete product");
+      alert(
+        "Unable to delete product"
+      );
     }
   };
 
-  if (!user || user.role !== "admin") {
+  if (
+    !user ||
+    user.role !== "admin"
+  ) {
     return (
       <div className="admin-page">
         <h2>Access Denied</h2>
@@ -221,7 +273,9 @@ function AdminProducts() {
     <div className="admin-products">
       <div className="admin-page-header">
         <div>
-          <h1>Manage Products</h1>
+          <h1>
+            Manage Products
+          </h1>
 
           <p>
             Add, edit and delete products
@@ -291,14 +345,37 @@ function AdminProducts() {
             value={form.category}
             onChange={handleChange}
           >
-            <option>Electronics</option>
-            <option>Fashion</option>
-            <option>Home</option>
-            <option>Beauty</option>
-            <option>Books</option>
-            <option>Sports</option>
-            <option>Grocery</option>
-            <option>Toys</option>
+            <option>
+              Electronics
+            </option>
+
+            <option>
+              Fashion
+            </option>
+
+            <option>
+              Home
+            </option>
+
+            <option>
+              Beauty
+            </option>
+
+            <option>
+              Books
+            </option>
+
+            <option>
+              Sports
+            </option>
+
+            <option>
+              Grocery
+            </option>
+
+            <option>
+              Toys
+            </option>
           </select>
 
           <input
@@ -352,56 +429,61 @@ function AdminProducts() {
         </h2>
 
         <div className="admin-product-table">
-          {products.map((product) => (
-            <div
-              className="admin-product-row"
-              key={product._id}
-            >
-              <img
-                src={product.image}
-                alt={product.name}
-              />
+          {products.map(
+            (product) => (
+              <div
+                className="admin-product-row"
+                key={product._id}
+              >
+                <img
+                  src={product.image}
+                  alt={product.name}
+                />
 
-              <div className="admin-product-details">
-                <h3>
-                  {product.name}
-                </h3>
+                <div className="admin-product-details">
+                  <h3>
+                    {product.name}
+                  </h3>
 
-                <p>
-                  {product.category}
-                </p>
+                  <p>
+                    {product.category}
+                  </p>
 
-                <strong>
-                  ₹{product.price}
-                </strong>
+                  <strong>
+                    ₹{product.price}
+                  </strong>
 
-                <span>
-                  Stock: {product.stock}
-                </span>
+                  <span>
+                    Stock:{" "}
+                    {product.stock}
+                  </span>
+                </div>
+
+                <div className="admin-product-actions">
+                  <button
+                    onClick={() =>
+                      editProduct(
+                        product
+                      )
+                    }
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    className="delete-button"
+                    onClick={() =>
+                      deleteProduct(
+                        product._id
+                      )
+                    }
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
-
-              <div className="admin-product-actions">
-                <button
-                  onClick={() =>
-                    editProduct(product)
-                  }
-                >
-                  Edit
-                </button>
-
-                <button
-                  className="delete-button"
-                  onClick={() =>
-                    deleteProduct(
-                      product._id
-                    )
-                  }
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
+            )
+          )}
         </div>
       </div>
     </div>
