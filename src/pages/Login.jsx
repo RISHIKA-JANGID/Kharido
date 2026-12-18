@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API_URL from "../config";
@@ -6,42 +5,62 @@ import API_URL from "../config";
 function Login() {
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [form, setForm] = useState({
+    email: "",
+    password: ""
+  });
 
-  const handleLogin = async (event) => {
+  const [loading, setLoading] = useState(false);
+
+  const [error, setError] = useState("");
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value
+    }));
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+
+    setError("");
+    setLoading(true);
 
     try {
       const response = await fetch(
         `${API_URL}/api/auth/login`,
         {
           method: "POST",
+
           headers: {
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({
-            email,
-            password
-          })
+
+          body: JSON.stringify(form)
         }
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-        alert(
+        setError(
           data.message ||
-            "Login failed."
+            "Invalid email or password"
         );
+
         return;
       }
 
+      // Save JWT
       localStorage.setItem(
         "token",
         data.token
       );
 
+      // Save user
       localStorage.setItem(
         "user",
         JSON.stringify(data.user)
@@ -56,55 +75,117 @@ function Login() {
         error
       );
 
-      alert(
+      setError(
         "Unable to connect to server."
       );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <section className="auth-page">
-      <div className="auth-card">
-        <h1>Welcome Back</h1>
+    <main className="auth-page">
 
-        <p>
-          Login to your Kharido account
-        </p>
+      <div className="auth-container">
 
-        <form onSubmit={handleLogin}>
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(event) =>
-              setEmail(event.target.value)
-            }
-            required
-          />
+        <div className="auth-header">
 
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(event) =>
-              setPassword(event.target.value)
-            }
-            required
-          />
+          <div className="auth-logo">
+            K
+          </div>
 
-          <button type="submit">
-            Login
+          <h1>
+            Welcome Back
+          </h1>
+
+          <p>
+            Login to continue shopping
+            with Kharido
+          </p>
+
+        </div>
+
+
+        <form
+          className="auth-form"
+          onSubmit={handleSubmit}
+        >
+
+          {error && (
+            <div className="auth-error">
+              {error}
+            </div>
+          )}
+
+
+          <div className="auth-field">
+
+            <label htmlFor="email">
+              Email Address
+            </label>
+
+            <input
+              id="email"
+              type="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              placeholder="Enter your email"
+              required
+            />
+
+          </div>
+
+
+          <div className="auth-field">
+
+            <label htmlFor="password">
+              Password
+            </label>
+
+            <input
+              id="password"
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              placeholder="Enter your password"
+              required
+            />
+
+          </div>
+
+
+          <button
+            type="submit"
+            className="auth-submit-button"
+            disabled={loading}
+          >
+
+            {loading
+              ? "Logging in..."
+              : "Login"}
+
           </button>
+
         </form>
 
-        <p className="auth-bottom">
-          Don't have an account?{" "}
+
+        <div className="auth-footer">
+
+          <p>
+            Don't have an account?
+          </p>
+
           <Link to="/register">
-            Register
+            Create a new account
           </Link>
-        </p>
+
+        </div>
+
       </div>
-    </section>
+
+    </main>
   );
 }
 

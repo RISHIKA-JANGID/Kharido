@@ -1,286 +1,435 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API_URL from "../config";
 
 function AdminOrders() {
   const [orders, setOrders] = useState([]);
-
-  const user = JSON.parse(
-    localStorage.getItem("user")
-  );
-
-  const token =
-    localStorage.getItem("token");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const fetchOrders = async () => {
     try {
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
         `${API_URL}/api/admin/orders`,
         {
           headers: {
-            Authorization:
-              `Bearer ${token}`
+            Authorization: `Bearer ${token}`
           }
         }
       );
 
-      const data =
-        await response.json();
+      const data = await response.json();
 
-      if (response.ok) {
-        setOrders(data);
-      } else {
-        console.error(
-          data.message ||
-            "Unable to fetch orders"
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to load orders"
         );
       }
+
+      setOrders(data);
     } catch (error) {
-      console.error(
-        "Orders error:",
-        error
-      );
+      console.error(error);
+      setError(error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (user?.role === "admin") {
-      fetchOrders();
-    }
-  }, [user?.role]);
+    fetchOrders();
+  }, []);
 
-  const updateOrderStatus = async (
-    orderId,
-    status
-  ) => {
+  const updateStatus = async (orderId, status) => {
     try {
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
         `${API_URL}/api/admin/orders/${orderId}/status`,
         {
           method: "PUT",
-
           headers: {
-            "Content-Type":
-              "application/json",
-
-            Authorization:
-              `Bearer ${token}`
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
           },
-
           body: JSON.stringify({
             status
           })
         }
       );
 
-      const data =
-        await response.json();
+      const data = await response.json();
 
       if (!response.ok) {
-        alert(
-          data.message ||
-            "Unable to update order"
+        throw new Error(
+          data.message || "Failed to update status"
         );
-        return;
       }
-
-      alert(
-        "Order status updated successfully"
-      );
 
       fetchOrders();
     } catch (error) {
-      console.error(
-        "Update order error:",
-        error
-      );
-
-      alert(
-        "Unable to update order"
-      );
+      alert(error.message);
     }
   };
 
-  if (
-    !user ||
-    user.role !== "admin"
-  ) {
+  const getStatusClass = (status) => {
+    switch (status) {
+      case "Delivered":
+        return "status-delivered";
+
+      case "Shipped":
+        return "status-shipped";
+
+      case "Confirmed":
+        return "status-confirmed";
+
+      case "Cancelled":
+        return "status-cancelled";
+
+      default:
+        return "status-pending";
+    }
+  };
+
+  if (loading) {
     return (
       <div className="admin-page">
-        <h2>Access Denied</h2>
-
-        <p>
-          Admin access is required.
-        </p>
-
-        <Link to="/admin">
-          Back to Dashboard
-        </Link>
+        <div className="admin-loading">
+          <div className="admin-spinner"></div>
+          <p>Loading orders...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="admin-orders">
-      <div className="admin-page-header">
-        <div>
-          <h1>
-            Manage Orders
-          </h1>
+    <div className="admin-page">
+      <div className="admin-container">
 
-          <p>
-            View and update customer orders
-          </p>
+        {/* Header */}
+        <div className="admin-topbar">
+          <div>
+
+            <Link
+              to="/admin"
+              className="admin-back-link"
+            >
+              ← Dashboard
+            </Link>
+
+            <span className="admin-eyebrow">
+              STORE MANAGEMENT
+            </span>
+
+            <h1>Manage Orders</h1>
+
+            <p>
+              View customer orders and update their status.
+            </p>
+
+          </div>
+
+          <button
+            className="admin-secondary-button"
+            onClick={fetchOrders}
+          >
+            ↻ Refresh
+          </button>
+
         </div>
 
-        <Link to="/admin">
-          Dashboard
-        </Link>
-      </div>
+        {/* Summary */}
+        <div className="orders-summary">
 
-      <div className="admin-orders-list">
-        <h2>
-          All Orders ({orders.length})
-        </h2>
-
-        {orders.length === 0 ? (
-          <div className="admin-empty">
-            <p>
-              No orders found.
-            </p>
+          <div className="orders-summary-card">
+            <span>Total Orders</span>
+            <strong>{orders.length}</strong>
           </div>
-        ) : (
-          orders.map((order) => (
-            <div
-              className="admin-order-card"
-              key={order._id}
-            >
-              <div className="admin-order-header">
-                <div>
-                  <h3>
-                    Order #
-                    {order._id.slice(-8)}
-                  </h3>
 
-                  <p>
-                    Date:{" "}
-                    {new Date(
-                      order.createdAt
-                    ).toLocaleString()}
-                  </p>
+          <div className="orders-summary-card">
+            <span>Pending</span>
+            <strong>
+              {
+                orders.filter(
+                  (order) =>
+                    order.status === "Pending"
+                ).length
+              }
+            </strong>
+          </div>
 
-                  <p>
-                    User:{" "}
-                    {order.userId}
-                  </p>
-                </div>
+          <div className="orders-summary-card">
+            <span>Shipped</span>
+            <strong>
+              {
+                orders.filter(
+                  (order) =>
+                    order.status === "Shipped"
+                ).length
+              }
+            </strong>
+          </div>
 
-                <div>
-                  <strong>
-                    ₹{order.totalAmount}
-                  </strong>
-                </div>
-              </div>
+          <div className="orders-summary-card">
+            <span>Delivered</span>
+            <strong>
+              {
+                orders.filter(
+                  (order) =>
+                    order.status === "Delivered"
+                ).length
+              }
+            </strong>
+          </div>
 
-              <div className="admin-order-products">
-                {order.products?.map(
-                  (item, index) => (
-                    <div
-                      className="admin-order-product"
-                      key={index}
-                    >
-                      <div>
-                        <strong>
-                          {item.productId?.name ||
-                            "Product"}
-                        </strong>
+        </div>
 
-                        <p>
-                          Quantity:{" "}
-                          {item.quantity}
-                        </p>
+        {/* Orders */}
+        <div className="admin-orders-container">
 
-                        <p>
-                          Price: ₹
-                          {item.price}
-                        </p>
-                      </div>
-                    </div>
-                  )
-                )}
-              </div>
-
-              <div className="admin-order-info">
-                <p>
-                  <strong>
-                    Payment:
-                  </strong>{" "}
-                  {order.paymentMethod ||
-                    "Cash on Delivery"}
-                </p>
-
-                <p>
-                  <strong>
-                    Payment Status:
-                  </strong>{" "}
-                  {order.paymentStatus ||
-                    "Pending"}
-                </p>
-
-                <p>
-                  <strong>
-                    Shipping Address:
-                  </strong>{" "}
-                  {order.shippingAddress?.address},{" "}
-                  {order.shippingAddress?.city},{" "}
-                  {order.shippingAddress?.state}{" "}
-                  -{" "}
-                  {order.shippingAddress?.pincode}
-                </p>
-              </div>
-
-              <div className="admin-order-actions">
-                <label>
-                  Order Status:
-                </label>
-
-                <select
-                  value={
-                    order.status ||
-                    "Pending"
-                  }
-                  onChange={(event) =>
-                    updateOrderStatus(
-                      order._id,
-                      event.target.value
-                    )
-                  }
-                >
-                  <option value="Pending">
-                    Pending
-                  </option>
-
-                  <option value="Confirmed">
-                    Confirmed
-                  </option>
-
-                  <option value="Shipped">
-                    Shipped
-                  </option>
-
-                  <option value="Delivered">
-                    Delivered
-                  </option>
-
-                  <option value="Cancelled">
-                    Cancelled
-                  </option>
-                </select>
-              </div>
+          {error ? (
+            <div className="admin-empty">
+              <h3>Unable to load orders</h3>
+              <p>{error}</p>
             </div>
-          ))
-        )}
+          ) : orders.length === 0 ? (
+            <div className="admin-empty">
+              <div>📦</div>
+              <h3>No Orders Yet</h3>
+              <p>
+                Customer orders will appear here.
+              </p>
+            </div>
+          ) : (
+            orders.map((order) => (
+
+              <div
+                className="admin-order-card"
+                key={order._id}
+              >
+
+                {/* Order Header */}
+                <div className="admin-order-header">
+
+                  <div>
+                    <span className="admin-order-label">
+                      ORDER ID
+                    </span>
+
+                    <strong>
+                      #{order._id.slice(-10).toUpperCase()}
+                    </strong>
+
+                    <small>
+                      {new Date(
+                        order.createdAt
+                      ).toLocaleString("en-IN")}
+                    </small>
+                  </div>
+
+                  <span
+                    className={`admin-order-status ${getStatusClass(
+                      order.status
+                    )}`}
+                  >
+                    {order.status}
+                  </span>
+
+                </div>
+
+                {/* Order Content */}
+                <div className="admin-order-content">
+
+                  {/* Customer */}
+                  <div className="admin-order-section">
+
+                    <span className="admin-order-section-title">
+                      CUSTOMER
+                    </span>
+
+                    <p>
+                      {order.shippingAddress?.name ||
+                        "Customer"}
+                    </p>
+
+                    <small>
+                      {order.shippingAddress?.phone ||
+                        "No phone"}
+                    </small>
+
+                  </div>
+
+                  {/* Address */}
+                  <div className="admin-order-section">
+
+                    <span className="admin-order-section-title">
+                      DELIVERY ADDRESS
+                    </span>
+
+                    <p>
+                      {order.shippingAddress?.address ||
+                        "Address unavailable"}
+                    </p>
+
+                    <small>
+                      {order.shippingAddress?.city},{" "}
+                      {order.shippingAddress?.state}{" "}
+                      -{" "}
+                      {order.shippingAddress?.pincode}
+                    </small>
+
+                  </div>
+
+                  {/* Payment */}
+                  <div className="admin-order-section">
+
+                    <span className="admin-order-section-title">
+                      PAYMENT
+                    </span>
+
+                    <p>
+                      {order.paymentMethod ||
+                        "Cash on Delivery"}
+                    </p>
+
+                    <small>
+                      Payment method
+                    </small>
+
+                  </div>
+
+                </div>
+
+                {/* Products */}
+                <div className="admin-order-products">
+
+                  <span className="admin-order-section-title">
+                    ORDER ITEMS
+                  </span>
+
+                  {order.products?.map(
+                    (item, index) => {
+
+                      const product =
+                        item.productId;
+
+                      return (
+                        <div
+                          className="admin-order-product"
+                          key={index}
+                        >
+
+                          <div className="admin-order-product-image">
+
+                            <img
+                              src={
+                                product?.image ||
+                                "https://via.placeholder.com/60"
+                              }
+                              alt={
+                                product?.name ||
+                                "Product"
+                              }
+                            />
+
+                          </div>
+
+                          <div className="admin-order-product-info">
+
+                            <strong>
+                              {product?.name ||
+                                "Product unavailable"}
+                            </strong>
+
+                            <span>
+                              Quantity:{" "}
+                              {item.quantity}
+                            </span>
+
+                          </div>
+
+                          <strong>
+                            ₹
+                            {Number(
+                              product?.price || 0
+                            ).toLocaleString("en-IN")}
+                          </strong>
+
+                        </div>
+                      );
+                    }
+                  )}
+
+                </div>
+
+                {/* Footer */}
+                <div className="admin-order-footer">
+
+                  <div>
+                    <span>
+                      Total Amount
+                    </span>
+
+                    <strong>
+                      ₹
+                      {Number(
+                        order.totalAmount || 0
+                      ).toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+
+                  <div className="admin-status-control">
+
+                    <label>
+                      Update Status
+                    </label>
+
+                    <select
+                      value={
+                        order.status || "Pending"
+                      }
+                      onChange={(e) =>
+                        updateStatus(
+                          order._id,
+                          e.target.value
+                        )
+                      }
+                    >
+
+                      <option value="Pending">
+                        Pending
+                      </option>
+
+                      <option value="Confirmed">
+                        Confirmed
+                      </option>
+
+                      <option value="Shipped">
+                        Shipped
+                      </option>
+
+                      <option value="Delivered">
+                        Delivered
+                      </option>
+
+                      <option value="Cancelled">
+                        Cancelled
+                      </option>
+
+                    </select>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+            ))
+          )}
+
+        </div>
+
       </div>
     </div>
   );

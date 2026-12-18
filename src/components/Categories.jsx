@@ -1,70 +1,131 @@
-import CategoryCard from "./CategoryCard";
+import { Link } from "react-router-dom";
 
 function Categories() {
-
   const categories = [
     {
-      id: 1,
       name: "Electronics",
-      icon: "📱"
+      icon: "📱",
+      description: "Mobiles, laptops, gadgets & more",
+      color: "electronics",
     },
     {
-      id: 2,
       name: "Fashion",
-      icon: "👕"
+      icon: "👕",
+      description: "Clothing, shoes & accessories",
+      color: "fashion",
     },
     {
-      id: 3,
       name: "Home",
-      icon: "🏠"
+      icon: "🏠",
+      description: "Furniture, decor & essentials",
+      color: "home",
     },
     {
-      id: 4,
       name: "Beauty",
-      icon: "💄"
+      icon: "💄",
+      description: "Makeup, skincare & personal care",
+      color: "beauty",
     },
     {
-      id: 5,
       name: "Books",
-      icon: "📚"
+      icon: "📚",
+      description: "Books, novels & learning",
+      color: "books",
     },
     {
-      id: 6,
       name: "Sports",
-      icon: "⚽"
+      icon: "⚽",
+      description: "Fitness, sports & outdoor gear",
+      color: "sports",
     },
     {
-      id: 7,
       name: "Grocery",
-      icon: "🛒"
+      icon: "🛒",
+      description: "Daily groceries & essentials",
+      color: "grocery",
     },
     {
-      id: 8,
       name: "Toys",
-      icon: "🧸"
-    }
+      icon: "🧸",
+      description: "Toys, games & kids products",
+      color: "toys",
+    },
   ];
 
   return (
-    <section className="categories">
+    <section className="categories-section">
 
-      <h2>
-        Shop By Category
-      </h2>
+      <div className="categories-container">
 
-      <p className="category-subtitle">
-        Explore our wide range of products
-      </p>
+        {/* Section Header */}
 
-      <div className="category-container">
+        <div className="categories-header">
 
-        {categories.map((category) => (
-          <CategoryCard
-            key={category.id}
-            name={category.name}
-            icon={category.icon}
-          />
-        ))}
+          <div>
+            <span className="categories-label">
+              DISCOVER
+            </span>
+
+            <h2>
+              Explore All Categories
+            </h2>
+
+            <p>
+              Find everything you need, all in one place.
+            </p>
+          </div>
+
+          <Link
+            to="/products"
+            className="categories-view-all"
+          >
+            View All Products →
+          </Link>
+
+        </div>
+
+
+        {/* Category Grid */}
+
+        <div className="categories-grid">
+
+          {categories.map((category) => (
+            <Link
+              key={category.name}
+              to={`/products?category=${encodeURIComponent(
+                category.name
+              )}`}
+              className={`category-card ${category.color}`}
+            >
+
+              <div className="category-card-top">
+
+                <div className="category-icon">
+                  {category.icon}
+                </div>
+
+                <span className="category-arrow">
+                  →
+                </span>
+
+              </div>
+
+              <h3>
+                {category.name}
+              </h3>
+
+              <p>
+                {category.description}
+              </p>
+
+              <span className="category-shop">
+                Shop now →
+              </span>
+
+            </Link>
+          ))}
+
+        </div>
 
       </div>
 

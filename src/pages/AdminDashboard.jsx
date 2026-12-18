@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API_URL from "../config";
@@ -11,9 +10,8 @@ function AdminDashboard() {
     revenue: 0
   });
 
-  const user = JSON.parse(
-    localStorage.getItem("user")
-  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -31,110 +29,229 @@ function AdminDashboard() {
 
         const data = await response.json();
 
-        if (response.ok) {
-          setStats(data);
-        } else {
-          console.error(
-            data.message || "Unable to fetch stats"
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Failed to load dashboard"
           );
         }
+
+        setStats(data);
       } catch (error) {
-        console.error("Stats error:", error);
+        console.error(error);
+        setError(error.message);
+      } finally {
+        setLoading(false);
       }
     };
 
-    if (user?.role === "admin") {
-      fetchStats();
-    }
+    fetchStats();
   }, []);
 
-  if (!user || user.role !== "admin") {
+  if (loading) {
     return (
       <div className="admin-page">
-        <h2>Access Denied</h2>
+        <div className="admin-loading">
+          <div className="admin-spinner"></div>
+          <p>Loading admin dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
-        <p>
-          Admin access is required.
-        </p>
-
-        <Link to="/">
-          Back to Store
-        </Link>
+  if (error) {
+    return (
+      <div className="admin-page">
+        <div className="admin-error-box">
+          <div className="admin-error-icon">!</div>
+          <h2>Unable to load dashboard</h2>
+          <p>{error}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="admin-primary-button"
+          >
+            Try Again
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="admin-page">
-      <div className="admin-header">
-        <div>
-          <h1>Admin Dashboard</h1>
+      <div className="admin-container">
 
-          <p>
-            Welcome back, {user.name}
-          </p>
+        {/* Header */}
+        <div className="admin-topbar">
+          <div>
+            <span className="admin-eyebrow">
+              KHARIDO ADMIN PANEL
+            </span>
+
+            <h1>Dashboard</h1>
+
+            <p>
+              Manage your store, products and customer orders.
+            </p>
+          </div>
+
+          <Link
+            to="/"
+            className="admin-store-button"
+          >
+            ← Back to Store
+          </Link>
         </div>
 
-        <Link
-          to="/"
-          className="admin-home-button"
-        >
-          Back to Store
-        </Link>
-      </div>
+        {/* Stats */}
+        <div className="admin-stats-grid">
 
-      <div className="admin-stats">
-        <div className="admin-stat-card">
-          <span>📦</span>
+          <div className="admin-stat-card">
+            <div className="admin-stat-icon product-icon">
+              🛍️
+            </div>
 
-          <p>Total Products</p>
+            <div>
+              <span>Total Products</span>
+              <strong>{stats.products}</strong>
+            </div>
+          </div>
 
-          <h2>
-            {stats.products}
-          </h2>
+          <div className="admin-stat-card">
+            <div className="admin-stat-icon user-icon">
+              👥
+            </div>
+
+            <div>
+              <span>Total Users</span>
+              <strong>{stats.users}</strong>
+            </div>
+          </div>
+
+          <div className="admin-stat-card">
+            <div className="admin-stat-icon order-icon">
+              📦
+            </div>
+
+            <div>
+              <span>Total Orders</span>
+              <strong>{stats.orders}</strong>
+            </div>
+          </div>
+
+          <div className="admin-stat-card">
+            <div className="admin-stat-icon revenue-icon">
+              ₹
+            </div>
+
+            <div>
+              <span>Total Revenue</span>
+              <strong>
+                ₹{Number(stats.revenue || 0).toLocaleString("en-IN")}
+              </strong>
+            </div>
+          </div>
+
         </div>
 
-        <div className="admin-stat-card">
-          <span>👥</span>
+        {/* Management */}
+        <div className="admin-management-section">
 
-          <p>Total Users</p>
+          <div className="admin-section-heading">
+            <div>
+              <span>STORE MANAGEMENT</span>
+              <h2>Manage Your Store</h2>
+            </div>
+          </div>
 
-          <h2>
-            {stats.users}
-          </h2>
+          <div className="admin-management-grid">
+
+            <Link
+              to="/admin/products"
+              className="admin-management-card"
+            >
+              <div className="management-card-icon">
+                🛍️
+              </div>
+
+              <div className="management-card-content">
+                <h3>Manage Products</h3>
+
+                <p>
+                  Add new products, edit existing products,
+                  update prices and manage stock.
+                </p>
+
+                <span>
+                  Open Products →
+                </span>
+              </div>
+            </Link>
+
+            <Link
+              to="/admin/orders"
+              className="admin-management-card"
+            >
+              <div className="management-card-icon">
+                📦
+              </div>
+
+              <div className="management-card-content">
+                <h3>Manage Orders</h3>
+
+                <p>
+                  View customer orders and update order
+                  status from pending to delivered.
+                </p>
+
+                <span>
+                  Open Orders →
+                </span>
+              </div>
+            </Link>
+
+          </div>
         </div>
 
-        <div className="admin-stat-card">
-          <span>🛒</span>
+        {/* Quick Actions */}
+        <div className="admin-quick-section">
 
-          <p>Total Orders</p>
+          <div className="admin-section-heading">
+            <div>
+              <span>QUICK ACTIONS</span>
+              <h2>Frequently Used</h2>
+            </div>
+          </div>
 
-          <h2>
-            {stats.orders}
-          </h2>
+          <div className="admin-quick-grid">
+
+            <Link
+              to="/admin/products"
+              className="admin-quick-button"
+            >
+              <span>＋</span>
+              Add Product
+            </Link>
+
+            <Link
+              to="/admin/orders"
+              className="admin-quick-button"
+            >
+              <span>📋</span>
+              View Orders
+            </Link>
+
+            <Link
+              to="/products"
+              className="admin-quick-button"
+            >
+              <span>👁</span>
+              View Store
+            </Link>
+
+          </div>
+
         </div>
 
-        <div className="admin-stat-card">
-          <span>💰</span>
-
-          <p>Total Revenue</p>
-
-          <h2>
-            ₹{stats.revenue}
-          </h2>
-        </div>
-      </div>
-
-      <div className="admin-actions">
-        <Link to="/admin/products">
-          <span>📦</span>
-          Manage Products
-        </Link>
-
-        <Link to="/admin/orders">
-          <span>🚚</span>
-          Manage Orders
-        </Link>
       </div>
     </div>
   );

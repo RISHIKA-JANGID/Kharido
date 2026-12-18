@@ -1,59 +1,70 @@
-
-import API_URL from "../config";
 import { useEffect, useState } from "react";
-import {
-  Link,
-  useNavigate,
-  useParams
-} from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import API_URL from "../config";
 
 function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState(null);
-  const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [addingToCart, setAddingToCart] = useState(false);
+
+  const user = JSON.parse(localStorage.getItem("user"));
+  const userId = user?.id;
 
   useEffect(() => {
-    fetch(`${API_URL}/api/products/${id}`)
-      .then((response) => response.json())
-      .then((data) => {
-        setProduct(data);
-      })
-      .catch((error) => {
-        console.error(
-          "Error fetching product:",
-          error
+    const fetchProduct = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/products/${id}`
         );
-      });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Product not found"
+          );
+        }
+
+        setProduct(data);
+      } catch (error) {
+        console.error("Error fetching product:", error);
+        setProduct(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProduct();
   }, [id]);
 
-  const addToCart = async () => {
-    const user = JSON.parse(
-      localStorage.getItem("user")
-    );
+  const handleAddToCart = async () => {
+    if (!product) {
+      return;
+    }
 
-    const token =
-      localStorage.getItem("token");
-
-    if (!user || !token) {
+    // Check login
+    if (!userId) {
       alert("Please login first.");
       navigate("/login");
       return;
     }
 
     try {
+      setAddingToCart(true);
+
       const response = await fetch(
-        `${API_URL}/api/cart/${user.id}`,
+        `${API_URL}/api/cart/${userId}`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({
             productId: product._id,
-            quantity
+            quantity: 1
           })
         }
       );
@@ -63,7 +74,7 @@ function ProductDetails() {
       if (!response.ok) {
         alert(
           data.message ||
-            "Unable to add product."
+            "Unable to add product to cart"
         );
         return;
       }
@@ -71,25 +82,25 @@ function ProductDetails() {
       alert("Product added to cart!");
     } catch (error) {
       console.error(
-        "Add to cart error:",
+        "Error adding to cart:",
         error
       );
 
       alert(
-        "Unable to connect to server."
+        "Something went wrong. Please try again."
       );
+    } finally {
+      setAddingToCart(false);
     }
   };
 
-  const buyNow = async () => {
-    const user = JSON.parse(
-      localStorage.getItem("user")
-    );
+  const handleBuyNow = async () => {
+    if (!product) {
+      return;
+    }
 
-    const token =
-      localStorage.getItem("token");
-
-    if (!user || !token) {
+    // Check login
+    if (!userId) {
       alert("Please login first.");
       navigate("/login");
       return;
@@ -97,16 +108,15 @@ function ProductDetails() {
 
     try {
       const response = await fetch(
-        `${API_URL}/api/cart/${user.id}`,
+        `${API_URL}/api/cart/${userId}`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
+            "Content-Type": "application/json"
           },
           body: JSON.stringify({
             productId: product._id,
-            quantity
+            quantity: 1
           })
         }
       );
@@ -116,7 +126,7 @@ function ProductDetails() {
       if (!response.ok) {
         alert(
           data.message ||
-            "Unable to continue."
+            "Unable to continue"
         );
         return;
       }
@@ -129,151 +139,240 @@ function ProductDetails() {
       );
 
       alert(
-        "Unable to connect to server."
+        "Something went wrong. Please try again."
       );
     }
   };
 
-  if (!product) {
+  if (loading) {
     return (
-      <div className="product-loading">
-        <h2>Loading product...</h2>
+      <div className="product-details-loading">
+        <div className="loading-spinner"></div>
+        <p>Loading product...</p>
       </div>
     );
   }
 
-  if (product.message) {
+  if (!product) {
     return (
-      <div className="product-loading">
-        <h2>Product not found</h2>
+      <div className="product-not-found">
+        <div>😕</div>
 
-        <Link to="/">
-          Back to Home
+        <h2>
+          Product not found
+        </h2>
+
+        <p>
+          Sorry, we couldn't find the product
+          you're looking for.
+        </p>
+
+        <Link to="/products">
+          Browse Products
         </Link>
       </div>
     );
   }
 
-  const totalPrice =
-    product.price * quantity;
-
   return (
-    <div className="product-details">
-      <div className="details-image">
-        <img
-          src={product.image}
-          alt={product.name}
-        />
+    <main className="product-details-page">
 
-        {product.discount > 0 && (
-          <span className="details-discount">
-            {product.discount}% OFF
-          </span>
-        )}
+      <div className="product-breadcrumb">
+
+        <Link to="/">
+          Home
+        </Link>
+
+        <span>›</span>
+
+        <Link to="/products">
+          Products
+        </Link>
+
+        <span>›</span>
+
+        <span>
+          {product.category}
+        </span>
+
       </div>
 
-      <div className="details-info">
-        <p className="product-category">
-          {product.category}
-        </p>
+      <div className="product-details">
 
-        <h1>{product.name}</h1>
+        <div className="product-details-image">
 
-        <div className="details-rating">
-          ⭐ {product.rating || 0}
-        </div>
-
-        <div className="details-price">
-          <strong>
-            ₹{product.price}
-          </strong>
-
-          {product.oldPrice && (
-            <span>
-              ₹{product.oldPrice}
+          {product.discount > 0 && (
+            <span className="product-details-discount">
+              {product.discount}% OFF
             </span>
           )}
+
+          <img
+            src={product.image}
+            alt={product.name}
+          />
+
         </div>
 
-        {product.discount > 0 && (
-          <p className="details-save">
-            You save {product.discount}%
-          </p>
-        )}
+        <div className="product-details-info">
 
-        <p className="product-description">
-          {product.description}
-        </p>
+          <span className="product-details-category">
+            {product.category}
+          </span>
 
-        <p
-          className={
-            product.stock > 0
-              ? "product-stock available"
-              : "product-stock unavailable"
-          }
-        >
-          {product.stock > 0
-            ? `${product.stock} items available`
-            : "Out of stock"}
-        </p>
+          <h1>
+            {product.name}
+          </h1>
 
-        {product.stock > 0 && (
-          <>
-            <div className="details-quantity">
-              <span>Quantity:</span>
+          <div className="product-details-rating">
 
-              <button
-                onClick={() =>
-                  setQuantity(
-                    Math.max(
-                      1,
-                      quantity - 1
-                    )
-                  )
-                }
-              >
-                −
-              </button>
+            <span>
+              {"★".repeat(
+                Math.round(product.rating || 0)
+              )}
+            </span>
 
+            <strong>
+              {product.rating || 0}
+            </strong>
+
+            <span>
+              Customer Rating
+            </span>
+
+          </div>
+
+          <div className="product-details-divider"></div>
+
+          <div className="product-details-price">
+
+            <span>
+              ₹{product.price}
+            </span>
+
+            {product.oldPrice && (
+              <del>
+                ₹{product.oldPrice}
+              </del>
+            )}
+
+            {product.discount > 0 && (
               <strong>
-                {quantity}
+                {product.discount}% off
               </strong>
+            )}
 
-              <button
-                onClick={() =>
-                  setQuantity(
-                    Math.min(
-                      product.stock,
-                      quantity + 1
-                    )
-                  )
-                }
-              >
-                +
-              </button>
+          </div>
+
+          <p className="product-details-description">
+            {product.description}
+          </p>
+
+          <div className="product-details-stock">
+
+            {product.stock > 0 ? (
+              <>
+                <span className="stock-dot"></span>
+
+                In Stock
+
+                <small>
+                  ({product.stock} available)
+                </small>
+              </>
+            ) : (
+              <span className="out-of-stock">
+                Out of Stock
+              </span>
+            )}
+
+          </div>
+
+          <div className="product-details-features">
+
+            <div>
+              <span>🚚</span>
+
+              <div>
+                <strong>
+                  Fast Delivery
+                </strong>
+
+                <small>
+                  Quick delivery to your doorstep
+                </small>
+              </div>
             </div>
 
-            <p className="details-total">
-              Total: ₹{totalPrice}
-            </p>
+            <div>
+              <span>🔒</span>
 
-            <div className="product-buttons">
-              <button
-                onClick={addToCart}
-              >
-                Add to Cart
-              </button>
+              <div>
+                <strong>
+                  Secure Payment
+                </strong>
 
-              <button
-                onClick={buyNow}
-              >
-                Buy Now
-              </button>
+                <small>
+                  Your payment is protected
+                </small>
+              </div>
             </div>
-          </>
-        )}
+
+            <div>
+              <span>↩️</span>
+
+              <div>
+                <strong>
+                  Easy Returns
+                </strong>
+
+                <small>
+                  Hassle-free return policy
+                </small>
+              </div>
+            </div>
+
+          </div>
+
+          <div className="product-details-buttons">
+
+            <button
+              className="product-add-cart"
+              onClick={handleAddToCart}
+              disabled={
+                addingToCart ||
+                product.stock <= 0
+              }
+            >
+              {addingToCart
+                ? "Adding..."
+                : "🛒 Add to Cart"}
+            </button>
+
+            <button
+              className="product-buy-now"
+              onClick={handleBuyNow}
+              disabled={
+                product.stock <= 0
+              }
+            >
+              Buy Now
+            </button>
+
+          </div>
+
+          <Link
+            to="/products"
+            className="continue-shopping"
+          >
+            ← Continue Shopping
+          </Link>
+
+        </div>
+
       </div>
-    </div>
+
+    </main>
   );
 }
 

@@ -1,151 +1,52 @@
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import API_URL from "../config";
 
 function Navbar() {
-  const [search, setSearch] = useState("");
-  const [cartCount, setCartCount] = useState(0);
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("user"))
-  );
-
   const navigate = useNavigate();
 
-  const token = localStorage.getItem("token");
-
-  const fetchCartCount = async () => {
-    if (!user?.id || !token) {
-      setCartCount(0);
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `${API_URL}/api/cart/${user.id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
-
-      const data = await response.json();
-
-      if (response.ok) {
-        const count =
-          data.products?.reduce(
-            (total, item) =>
-              total + item.quantity,
-            0
-          ) || 0;
-
-        setCartCount(count);
-      } else {
-        setCartCount(0);
-      }
-    } catch (error) {
-      console.error(
-        "Cart count error:",
-        error
-      );
-
-      setCartCount(0);
-    }
-  };
-
-  useEffect(() => {
-    fetchCartCount();
-
-    const handleCartUpdate = () => {
-      fetchCartCount();
-    };
-
-    const handleStorageChange = () => {
-      setUser(
-        JSON.parse(
-          localStorage.getItem("user")
-        )
-      );
-
-      fetchCartCount();
-    };
-
-    window.addEventListener(
-      "cartUpdated",
-      handleCartUpdate
-    );
-
-    window.addEventListener(
-      "storage",
-      handleStorageChange
-    );
-
-    return () => {
-      window.removeEventListener(
-        "cartUpdated",
-        handleCartUpdate
-      );
-
-      window.removeEventListener(
-        "storage",
-        handleStorageChange
-      );
-    };
-  }, [user?.id]);
+  const [search, setSearch] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const handleSearch = (event) => {
     event.preventDefault();
 
-    const value = search.trim();
-
-    if (!value) {
-      navigate("/products");
+    if (search.trim() === "") {
       return;
     }
 
-    navigate(
-      `/products?search=${encodeURIComponent(
-        value
-      )}`
-    );
+    navigate(`/products?search=${encodeURIComponent(search.trim())}`);
+    setSearch("");
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-
-    setUser(null);
-    setCartCount(0);
-
-    navigate("/login");
+  const handleCategory = (category) => {
+    navigate(`/products?category=${encodeURIComponent(category)}`);
+    setMenuOpen(false);
   };
 
   return (
     <header className="navbar">
-      <div className="navbar-container">
-        {/* LOGO */}
 
-        <Link
-          to="/"
-          className="navbar-logo"
-        >
-          Kharido
+      <div className="navbar-container">
+
+        {/* Logo */}
+        <Link to="/" className="navbar-logo">
+          <span className="logo-icon">K</span>
+
+          <span className="logo-text">
+            Kharido
+          </span>
         </Link>
 
-        {/* SEARCH */}
-
+        {/* Search */}
         <form
           className="navbar-search"
           onSubmit={handleSearch}
         >
           <input
             type="text"
+            placeholder="Search for products, brands and more..."
             value={search}
-            onChange={(event) =>
-              setSearch(event.target.value)
-            }
-            placeholder="Search products..."
+            onChange={(event) => setSearch(event.target.value)}
           />
 
           <button type="submit">
@@ -153,97 +54,131 @@ function Navbar() {
           </button>
         </form>
 
-        {/* NAVIGATION */}
+        {/* Desktop Navigation */}
+        <nav className="navbar-actions">
 
-        <nav className="navbar-links">
-          <Link to="/">
-            Home
+          <Link to="/login" className="nav-action">
+            <span className="nav-icon">👤</span>
+
+            <span>
+              <small>Hello, Sign in</small>
+              <strong>Account</strong>
+            </span>
           </Link>
 
-          <Link to="/products">
-            Products
+          <Link to="/orders" className="nav-action">
+            <span className="nav-icon">📦</span>
+
+            <span>
+              <small>Track</small>
+              <strong>Orders</strong>
+            </span>
           </Link>
 
-          {user && (
-            <Link to="/orders">
-              Orders
-            </Link>
-          )}
-
-          {user?.role === "admin" && (
-            <Link to="/admin">
-              Admin
-            </Link>
-          )}
-
-          <Link
-            to="/cart"
-            className="navbar-cart"
-          >
-            🛒 Cart
-
-            {cartCount > 0 && (
-              <span className="cart-count">
-                {cartCount}
-              </span>
-            )}
+          <Link to="/cart" className="cart-action">
+            <span className="cart-icon">🛒</span>
+            <strong>Cart</strong>
           </Link>
 
-          {user ? (
-            <div className="navbar-user">
-              <span>
-                Hi, {user.name}
-              </span>
-
-              <button
-                onClick={handleLogout}
-              >
-                Logout
-              </button>
-            </div>
-          ) : (
-            <Link to="/login">
-              Login
-            </Link>
-          )}
         </nav>
+
+        {/* Mobile Menu Button */}
+        <button
+          className="mobile-menu-button"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          ☰
+        </button>
+
       </div>
 
-      {/* CATEGORY LINKS */}
+      {/* Category Navigation */}
+      <div className="category-navbar">
 
-      <div className="navbar-categories">
-        <Link to="/products?category=Electronics">
-          Electronics
-        </Link>
+        <div className="category-container">
 
-        <Link to="/products?category=Fashion">
-          Fashion
-        </Link>
+          <button
+            className="all-category-button"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            ☰ All Categories
+          </button>
 
-        <Link to="/products?category=Home">
-          Home
-        </Link>
+          <button onClick={() => handleCategory("Electronics")}>
+            Electronics
+          </button>
 
-        <Link to="/products?category=Beauty">
-          Beauty
-        </Link>
+          <button onClick={() => handleCategory("Fashion")}>
+            Fashion
+          </button>
 
-        <Link to="/products?category=Books">
-          Books
-        </Link>
+          <button onClick={() => handleCategory("Home")}>
+            Home
+          </button>
 
-        <Link to="/products?category=Sports">
-          Sports
-        </Link>
+          <button onClick={() => handleCategory("Beauty")}>
+            Beauty
+          </button>
 
-        <Link to="/products?category=Grocery">
-          Grocery
-        </Link>
+          <button onClick={() => handleCategory("Books")}>
+            Books
+          </button>
 
-        <Link to="/products?category=Toys">
-          Toys
-        </Link>
+          <button onClick={() => handleCategory("Sports")}>
+            Sports
+          </button>
+
+          <button onClick={() => handleCategory("Grocery")}>
+            Grocery
+          </button>
+
+          <button onClick={() => handleCategory("Toys")}>
+            Toys
+          </button>
+
+        </div>
+
       </div>
+
+      {/* Mobile Category Menu */}
+      {menuOpen && (
+        <div className="mobile-category-menu">
+
+          <button onClick={() => handleCategory("Electronics")}>
+            📱 Electronics
+          </button>
+
+          <button onClick={() => handleCategory("Fashion")}>
+            👕 Fashion
+          </button>
+
+          <button onClick={() => handleCategory("Home")}>
+            🏠 Home
+          </button>
+
+          <button onClick={() => handleCategory("Beauty")}>
+            💄 Beauty
+          </button>
+
+          <button onClick={() => handleCategory("Books")}>
+            📚 Books
+          </button>
+
+          <button onClick={() => handleCategory("Sports")}>
+            ⚽ Sports
+          </button>
+
+          <button onClick={() => handleCategory("Grocery")}>
+            🛒 Grocery
+          </button>
+
+          <button onClick={() => handleCategory("Toys")}>
+            🧸 Toys
+          </button>
+
+        </div>
+      )}
+
     </header>
   );
 }

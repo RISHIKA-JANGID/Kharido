@@ -1,6 +1,5 @@
-
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API_URL from "../config";
 
 function Orders() {
@@ -11,135 +10,203 @@ function Orders() {
   );
 
   const userId = user?.id;
+  const token = localStorage.getItem("token");
 
-  const [orders, setOrders] =
-    useState([]);
-
+  const [orders, setOrders] = useState([]);
   const [loading, setLoading] =
     useState(true);
 
-  const fetchOrders = async () => {
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const token =
-        localStorage.getItem("token");
-
-      const response = await fetch(
-        `${API_URL}/api/orders/${userId}`,
-        {
-          headers: {
-            Authorization:
-              `Bearer ${token}`
-          }
-        }
-      );
-
-      const data =
-        await response.json();
-
-      if (response.ok) {
-        setOrders(data);
-      } else {
-        console.error(
-          data.message ||
-            "Unable to fetch orders."
-        );
-      }
-    } catch (error) {
-      console.error(
-        "Orders error:",
-        error
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchOrders();
+    const fetchOrders = async () => {
+      if (!userId || !token) {
+        setLoading(false);
+        return;
+      }
 
-    const interval =
-      setInterval(() => {
-        fetchOrders();
-      }, 5000);
-
-    return () =>
-      clearInterval(interval);
-  }, [userId]);
-
-  if (!userId) {
-    return (
-      <div className="orders">
-        <h1>My Orders</h1>
-
-        <p>
-          Please login to view your orders.
-        </p>
-
-        <button
-          onClick={() =>
-            navigate("/login")
+      try {
+        const response = await fetch(
+          `${API_URL}/api/orders/${userId}`,
+          {
+            headers: {
+              Authorization:
+                `Bearer ${token}`
+            }
           }
-        >
-          Login
-        </button>
-      </div>
-    );
-  }
+        );
+
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Unable to fetch orders"
+          );
+        }
+
+        setOrders(
+          Array.isArray(data)
+            ? data
+            : []
+        );
+      } catch (error) {
+        console.error(
+          "Error fetching orders:",
+          error
+        );
+
+        setOrders([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrders();
+  }, [userId, token]);
 
   if (loading) {
     return (
-      <div className="orders-loading">
-        <h2>Loading orders...</h2>
-      </div>
+      <main className="cart-page-loading">
+
+        <div className="loading-spinner"></div>
+
+        <p>
+          Loading your orders...
+        </p>
+
+      </main>
+    );
+  }
+
+  if (!userId || !token) {
+    return (
+      <main className="cart-page">
+
+        <div className="cart-empty">
+
+          <div className="cart-empty-icon">
+            🔐
+          </div>
+
+          <h1>
+            Please Login
+          </h1>
+
+          <p>
+            Login to view your orders.
+          </p>
+
+          <button
+            className="cart-shop-button"
+            onClick={() =>
+              navigate("/login")
+            }
+          >
+            Login to Continue →
+          </button>
+
+        </div>
+
+      </main>
     );
   }
 
   if (orders.length === 0) {
     return (
-      <div className="orders">
-        <h1>My Orders</h1>
+      <main className="orders-page">
 
-        <div className="empty-orders">
-          <h2>No orders yet</h2>
+        <div className="orders-header">
+
+          <div>
+            <span className="orders-label">
+              KHARIDO
+            </span>
+
+            <h1>
+              My Orders
+            </h1>
+
+            <p>
+              Track and manage your
+              purchases.
+            </p>
+          </div>
+
+        </div>
+
+        <div className="orders-empty">
+
+          <div>
+            📦
+          </div>
+
+          <h2>
+            No orders yet
+          </h2>
 
           <p>
-            Your placed orders will
-            appear here.
+            You haven't placed any
+            orders yet.
           </p>
 
-          <button
-            onClick={() =>
-              navigate("/")
-            }
+          <Link
+            to="/products"
+            className="cart-shop-button"
           >
-            Start Shopping
-          </button>
+            Start Shopping →
+          </Link>
+
         </div>
-      </div>
+
+      </main>
     );
   }
 
-  const steps = [
-    "Pending",
-    "Confirmed",
-    "Shipped",
-    "Delivered"
-  ];
-
   return (
-    <div className="orders">
-      <h1>My Orders</h1>
+    <main className="orders-page">
+
+      <div className="orders-header">
+
+        <div>
+
+          <span className="orders-label">
+            KHARIDO
+          </span>
+
+          <h1>
+            My Orders
+          </h1>
+
+          <p>
+            Track and manage your
+            purchases.
+          </p>
+
+        </div>
+
+        <Link
+          to="/products"
+          className="continue-shopping-button"
+        >
+          Continue Shopping →
+        </Link>
+
+      </div>
 
       <div className="orders-list">
+
         {orders.map((order) => {
-          const currentStep =
-            steps.indexOf(
-              order.status
+
+          const orderDate =
+            new Date(
+              order.createdAt
+            ).toLocaleDateString(
+              "en-IN",
+              {
+                day: "numeric",
+                month: "short",
+                year: "numeric"
+              }
             );
 
           return (
@@ -147,192 +214,186 @@ function Orders() {
               className="order-card"
               key={order._id}
             >
-              <div className="order-header">
-                <div>
-                  <h2>
-                    Order #
-                    {order._id.slice(-8)}
-                  </h2>
 
-                  <p>
-                    {new Date(
-                      order.createdAt
-                    ).toLocaleString()}
-                  </p>
+              <div className="order-card-header">
+
+                <div>
+
+                  <span>
+                    Order ID
+                  </span>
+
+                  <strong>
+                    #{order._id.slice(-8)}
+                  </strong>
+
                 </div>
 
-                <strong>
-                  ₹{order.totalAmount}
-                </strong>
-              </div>
+                <div>
 
-              <div className="order-status">
-                {order.status ===
-                "Cancelled" ? (
-                  <div className="cancelled-status">
-                    ❌ Order Cancelled
-                  </div>
-                ) : (
-                  <div className="tracking">
-                    {steps.map(
-                      (step, index) => (
-                        <div
-                          className={
-                            index <=
-                            currentStep
-                              ? "tracking-step active"
-                              : "tracking-step"
-                          }
-                          key={step}
-                        >
-                          <div className="tracking-circle">
-                            {index <=
-                            currentStep
-                              ? "✓"
-                              : index + 1}
-                          </div>
+                  <span>
+                    Order Date
+                  </span>
 
-                          <span>
-                            {step}
-                          </span>
-                        </div>
-                      )
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="order-payment">
-                <p>
                   <strong>
-                    Payment:
-                  </strong>{" "}
-                  {
-                    order.paymentMethod
-                  }
-                </p>
+                    {orderDate}
+                  </strong>
 
-                <p>
-                  <strong>
-                    Payment Status:
-                  </strong>{" "}
-                  {
-                    order.paymentStatus
-                  }
-                </p>
+                </div>
+
+                <div>
+
+                  <span>
+                    Status
+                  </span>
+
+                  <strong
+                    className={`order-status ${order.status
+                      ?.toLowerCase()
+                      .replace(
+                        /\s+/g,
+                        "-"
+                      )}`}
+                  >
+                    {order.status}
+                  </strong>
+
+                </div>
+
               </div>
 
               <div className="order-products">
-                {order.products.map(
-                  (item) => (
-                    <div
-                      className="order-product"
-                      key={
-                        item.productId?._id
-                      }
-                    >
-                      {item.productId && (
-                        <>
+
+                {order.products?.map(
+                  (item, index) => {
+
+                    const product =
+                      item.productId;
+
+                    return (
+                      <div
+                        className="order-product"
+                        key={
+                          product?._id ||
+                          index
+                        }
+                      >
+
+                        {product?.image && (
                           <img
                             src={
-                              item
-                                .productId
-                                .image
+                              product.image
                             }
                             alt={
-                              item
-                                .productId
-                                .name
+                              product.name
                             }
                           />
+                        )}
 
-                          <div>
-                            <h3>
-                              {
-                                item
-                                  .productId
-                                  .name
-                              }
-                            </h3>
+                        <div className="order-product-info">
 
-                            <p>
-                              Quantity:{" "}
-                              {
-                                item.quantity
-                              }
-                            </p>
+                          <strong>
+                            {product?.name ||
+                              "Product"}
+                          </strong>
 
-                            <p>
-                              ₹
-                              {
-                                item.price
-                              }
-                            </p>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )
+                          <span>
+                            Qty:{" "}
+                            {item.quantity}
+                          </span>
+
+                          <span>
+                            Price: ₹
+                            {item.price}
+                          </span>
+
+                        </div>
+
+                        <strong>
+                          ₹
+                          {item.price *
+                            item.quantity}
+                        </strong>
+
+                      </div>
+                    );
+                  }
                 )}
+
               </div>
 
-              {order.shippingAddress && (
-                <div className="order-address">
-                  <h3>
-                    Delivery Address
-                  </h3>
+              <div className="order-card-footer">
 
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        .name
-                    }
-                  </p>
+                <div>
 
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        .address
-                  }
-                  </p>
+                  <span>
+                    Payment
+                  </span>
 
-                  <p>
-                    {
-                      order
-                        .shippingAddress
-                        .city
-                    }
-                    ,{" "}
-                    {
-                      order
-                        .shippingAddress
-                        .state
-                    }{" "}
-                    -{" "}
-                    {
-                      order
-                        .shippingAddress
-                        .pincode
-                    }
-                  </p>
+                  <strong>
+                    {order.paymentMethod}
+                  </strong>
 
-                  <p>
-                    Phone:{" "}
-                    {
-                      order
-                        .shippingAddress
-                        .phone
-                    }
-                  </p>
                 </div>
-              )}
+
+                <div>
+
+                  <span>
+                    Payment Status
+                  </span>
+
+                  <strong>
+                    {order.paymentStatus}
+                  </strong>
+
+                </div>
+
+                <div className="order-total">
+
+                  <span>
+                    Total
+                  </span>
+
+                  <strong>
+                    ₹{order.totalAmount}
+                  </strong>
+
+                </div>
+
+              </div>
+
+              <div className="order-delivery">
+
+                <strong>
+                  Delivery Address
+                </strong>
+
+                <p>
+                  {order.shippingAddress?.name}
+                  <br />
+
+                  {order.shippingAddress?.address}
+                  <br />
+
+                  {order.shippingAddress?.city},{" "}
+                  {order.shippingAddress?.state}{" "}
+                  -{" "}
+                  {order.shippingAddress?.pincode}
+                  <br />
+
+                  Phone:{" "}
+                  {order.shippingAddress?.phone}
+                </p>
+
+              </div>
+
             </div>
           );
         })}
+
       </div>
-    </div>
+
+    </main>
   );
 }
 

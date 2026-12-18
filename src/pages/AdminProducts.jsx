@@ -1,197 +1,92 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import API_URL from "../config";
 
 function AdminProducts() {
   const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
-  const [form, setForm] = useState({
+  const emptyForm = {
     name: "",
     price: "",
     oldPrice: "",
     discount: "",
     rating: "",
-    category: "Electronics",
+    description: "",
+    category: "",
     image: "",
-    stock: "",
-    description: ""
-  });
+    stock: ""
+  };
 
-  const user = JSON.parse(
-    localStorage.getItem("user")
-  );
-
-  const token =
-    localStorage.getItem("token");
+  const [form, setForm] = useState(emptyForm);
 
   const fetchProducts = async () => {
     try {
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
         `${API_URL}/api/admin/products`,
         {
           headers: {
-            Authorization:
-              `Bearer ${token}`
+            Authorization: `Bearer ${token}`
           }
         }
       );
 
-      const data =
-        await response.json();
+      const data = await response.json();
 
-      if (response.ok) {
-        setProducts(data);
-      } else {
-        console.error(
-          data.message ||
-            "Unable to fetch products"
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to fetch products"
         );
       }
+
+      setProducts(data);
     } catch (error) {
-      console.error(
-        "Products error:",
-        error
-      );
+      console.error(error);
+      setError(error.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (user?.role === "admin") {
-      fetchProducts();
-    }
-  }, [user?.role]);
+    fetchProducts();
+  }, []);
 
-  const handleChange = (event) => {
+  const handleChange = (e) => {
     setForm({
       ...form,
-      [event.target.name]:
-        event.target.value
+      [e.target.name]: e.target.value
     });
   };
 
-  const resetForm = () => {
-    setForm({
-      name: "",
-      price: "",
-      oldPrice: "",
-      discount: "",
-      rating: "",
-      category: "Electronics",
-      image: "",
-      stock: "",
-      description: ""
-    });
-
+  const openAddForm = () => {
     setEditingId(null);
+    setForm(emptyForm);
+    setShowForm(true);
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
-    try {
-      const url = editingId
-        ? `${API_URL}/api/admin/products/${editingId}`
-        : `${API_URL}/api/admin/products`;
-
-      const response = await fetch(url, {
-        method: editingId
-          ? "PUT"
-          : "POST",
-
-        headers: {
-          "Content-Type":
-            "application/json",
-
-          Authorization:
-            `Bearer ${token}`
-        },
-
-        body: JSON.stringify({
-          ...form,
-
-          price:
-            Number(form.price),
-
-          oldPrice:
-            Number(form.oldPrice),
-
-          discount:
-            Number(form.discount),
-
-          rating:
-            Number(form.rating),
-
-          stock:
-            Number(form.stock)
-        })
-      });
-
-      const data =
-        await response.json();
-
-      if (!response.ok) {
-        alert(
-          data.message ||
-            "Something went wrong"
-        );
-        return;
-      }
-
-      alert(
-        editingId
-          ? "Product updated successfully"
-          : "Product added successfully"
-      );
-
-      resetForm();
-
-      fetchProducts();
-    } catch (error) {
-      console.error(
-        "Save product error:",
-        error
-      );
-
-      alert(
-        "Unable to save product"
-      );
-    }
-  };
-
-  const editProduct = (product) => {
+  const openEditForm = (product) => {
     setEditingId(product._id);
 
     setForm({
-      name:
-        product.name || "",
-
-      price:
-        product.price || "",
-
-      oldPrice:
-        product.oldPrice || "",
-
-      discount:
-        product.discount || "",
-
-      rating:
-        product.rating || "",
-
-      category:
-        product.category ||
-        "Electronics",
-
-      image:
-        product.image || "",
-
-      stock:
-        product.stock || "",
-
-      description:
-        product.description || ""
+      name: product.name || "",
+      price: product.price || "",
+      oldPrice: product.oldPrice || "",
+      discount: product.discount || "",
+      rating: product.rating || "",
+      description: product.description || "",
+      category: product.category || "",
+      image: product.image || "",
+      stock: product.stock || ""
     });
+
+    setShowForm(true);
 
     window.scrollTo({
       top: 0,
@@ -199,292 +94,493 @@ function AdminProducts() {
     });
   };
 
-  const deleteProduct = async (id) => {
-    const confirmDelete =
-      window.confirm(
-        "Are you sure you want to delete this product?"
-      );
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  };
 
-    if (!confirmDelete) {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    try {
+      const token = localStorage.getItem("token");
+
+      const productData = {
+        name: form.name,
+        price: Number(form.price),
+        oldPrice: Number(form.oldPrice) || 0,
+        discount: Number(form.discount) || 0,
+        rating: Number(form.rating) || 0,
+        description: form.description,
+        category: form.category,
+        image: form.image,
+        stock: Number(form.stock) || 0
+      };
+
+      const url = editingId
+        ? `${API_URL}/api/admin/products/${editingId}`
+        : `${API_URL}/api/admin/products`;
+
+      const method = editingId ? "PUT" : "POST";
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(productData)
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Failed to save product"
+        );
+      }
+
+      closeForm();
+      fetchProducts();
+    } catch (error) {
+      alert(error.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this product?"
+    );
+
+    if (!confirmed) {
       return;
     }
 
     try {
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
         `${API_URL}/api/admin/products/${id}`,
         {
           method: "DELETE",
-
           headers: {
-            Authorization:
-              `Bearer ${token}`
+            Authorization: `Bearer ${token}`
           }
         }
       );
 
-      const data =
-        await response.json();
+      const data = await response.json();
 
       if (!response.ok) {
-        alert(
-          data.message ||
-            "Unable to delete product"
+        throw new Error(
+          data.message || "Failed to delete product"
         );
-        return;
       }
-
-      alert(
-        "Product deleted successfully"
-      );
 
       fetchProducts();
     } catch (error) {
-      console.error(
-        "Delete product error:",
-        error
-      );
-
-      alert(
-        "Unable to delete product"
-      );
+      alert(error.message);
     }
   };
 
-  if (
-    !user ||
-    user.role !== "admin"
-  ) {
+  if (loading) {
     return (
       <div className="admin-page">
-        <h2>Access Denied</h2>
-
-        <p>
-          Admin access is required.
-        </p>
-
-        <Link to="/admin">
-          Back to Dashboard
-        </Link>
+        <div className="admin-loading">
+          <div className="admin-spinner"></div>
+          <p>Loading products...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="admin-products">
-      <div className="admin-page-header">
-        <div>
-          <h1>
-            Manage Products
-          </h1>
+    <div className="admin-page">
+      <div className="admin-container">
 
-          <p>
-            Add, edit and delete products
-          </p>
-        </div>
-
-        <Link to="/admin">
-          Dashboard
-        </Link>
-      </div>
-
-      <form
-        className="admin-product-form"
-        onSubmit={handleSubmit}
-      >
-        <h2>
-          {editingId
-            ? "Edit Product"
-            : "Add New Product"}
-        </h2>
-
-        <div className="admin-form-grid">
-          <input
-            name="name"
-            value={form.name}
-            onChange={handleChange}
-            placeholder="Product name"
-            required
-          />
-
-          <input
-            name="price"
-            type="number"
-            value={form.price}
-            onChange={handleChange}
-            placeholder="Price"
-            required
-          />
-
-          <input
-            name="oldPrice"
-            type="number"
-            value={form.oldPrice}
-            onChange={handleChange}
-            placeholder="Old price"
-          />
-
-          <input
-            name="discount"
-            type="number"
-            value={form.discount}
-            onChange={handleChange}
-            placeholder="Discount %"
-          />
-
-          <input
-            name="rating"
-            type="number"
-            step="0.1"
-            value={form.rating}
-            onChange={handleChange}
-            placeholder="Rating"
-          />
-
-          <select
-            name="category"
-            value={form.category}
-            onChange={handleChange}
-          >
-            <option>
-              Electronics
-            </option>
-
-            <option>
-              Fashion
-            </option>
-
-            <option>
-              Home
-            </option>
-
-            <option>
-              Beauty
-            </option>
-
-            <option>
-              Books
-            </option>
-
-            <option>
-              Sports
-            </option>
-
-            <option>
-              Grocery
-            </option>
-
-            <option>
-              Toys
-            </option>
-          </select>
-
-          <input
-            name="stock"
-            type="number"
-            value={form.stock}
-            onChange={handleChange}
-            placeholder="Stock"
-            required
-          />
-
-          <input
-            name="image"
-            value={form.image}
-            onChange={handleChange}
-            placeholder="Image URL"
-            required
-          />
-        </div>
-
-        <textarea
-          name="description"
-          value={form.description}
-          onChange={handleChange}
-          placeholder="Product description"
-          rows="4"
-        />
-
-        <div className="admin-form-buttons">
-          <button type="submit">
-            {editingId
-              ? "Update Product"
-              : "Add Product"}
-          </button>
-
-          {editingId && (
-            <button
-              type="button"
-              className="cancel-button"
-              onClick={resetForm}
+        {/* Header */}
+        <div className="admin-topbar">
+          <div>
+            <Link
+              to="/admin"
+              className="admin-back-link"
             >
-              Cancel
-            </button>
-          )}
+              ← Dashboard
+            </Link>
+
+            <span className="admin-eyebrow">
+              STORE MANAGEMENT
+            </span>
+
+            <h1>Manage Products</h1>
+
+            <p>
+              Add, edit, delete and manage your store products.
+            </p>
+          </div>
+
+          <button
+            className="admin-primary-button"
+            onClick={openAddForm}
+          >
+            + Add Product
+          </button>
         </div>
-      </form>
 
-      <div className="admin-products-list">
-        <h2>
-          All Products ({products.length})
-        </h2>
+        {/* Form */}
+        {showForm && (
+          <div className="admin-form-card">
 
-        <div className="admin-product-table">
-          {products.map(
-            (product) => (
-              <div
-                className="admin-product-row"
-                key={product._id}
-              >
-                <img
-                  src={product.image}
-                  alt={product.name}
-                />
+            <div className="admin-form-header">
+              <div>
+                <span>
+                  {editingId
+                    ? "EDIT PRODUCT"
+                    : "NEW PRODUCT"}
+                </span>
 
-                <div className="admin-product-details">
-                  <h3>
-                    {product.name}
-                  </h3>
-
-                  <p>
-                    {product.category}
-                  </p>
-
-                  <strong>
-                    ₹{product.price}
-                  </strong>
-
-                  <span>
-                    Stock:{" "}
-                    {product.stock}
-                  </span>
-                </div>
-
-                <div className="admin-product-actions">
-                  <button
-                    onClick={() =>
-                      editProduct(
-                        product
-                      )
-                    }
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    className="delete-button"
-                    onClick={() =>
-                      deleteProduct(
-                        product._id
-                      )
-                    }
-                  >
-                    Delete
-                  </button>
-                </div>
+                <h2>
+                  {editingId
+                    ? "Edit Product"
+                    : "Add New Product"}
+                </h2>
               </div>
-            )
+
+              <button
+                className="admin-close-button"
+                onClick={closeForm}
+              >
+                ×
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSubmit}
+              className="admin-product-form"
+            >
+
+              <div className="admin-form-group">
+                <label>Product Name</label>
+                <input
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Enter product name"
+                  required
+                />
+              </div>
+
+              <div className="admin-form-row">
+
+                <div className="admin-form-group">
+                  <label>Price</label>
+                  <input
+                    type="number"
+                    name="price"
+                    value={form.price}
+                    onChange={handleChange}
+                    placeholder="₹0"
+                    required
+                  />
+                </div>
+
+                <div className="admin-form-group">
+                  <label>Old Price</label>
+                  <input
+                    type="number"
+                    name="oldPrice"
+                    value={form.oldPrice}
+                    onChange={handleChange}
+                    placeholder="₹0"
+                  />
+                </div>
+
+                <div className="admin-form-group">
+                  <label>Discount %</label>
+                  <input
+                    type="number"
+                    name="discount"
+                    value={form.discount}
+                    onChange={handleChange}
+                    placeholder="0"
+                  />
+                </div>
+
+              </div>
+
+              <div className="admin-form-row">
+
+                <div className="admin-form-group">
+                  <label>Category</label>
+
+                  <select
+                    name="category"
+                    value={form.category}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="">
+                      Select Category
+                    </option>
+
+                    <option value="Electronics">
+                      Electronics
+                    </option>
+
+                    <option value="Fashion">
+                      Fashion
+                    </option>
+
+                    <option value="Home">
+                      Home
+                    </option>
+
+                    <option value="Beauty">
+                      Beauty
+                    </option>
+
+                    <option value="Books">
+                      Books
+                    </option>
+
+                    <option value="Sports">
+                      Sports
+                    </option>
+
+                    <option value="Grocery">
+                      Grocery
+                    </option>
+
+                    <option value="Toys">
+                      Toys
+                    </option>
+                  </select>
+                </div>
+
+                <div className="admin-form-group">
+                  <label>Rating</label>
+
+                  <input
+                    type="number"
+                    name="rating"
+                    min="0"
+                    max="5"
+                    step="0.1"
+                    value={form.rating}
+                    onChange={handleChange}
+                    placeholder="4.5"
+                  />
+                </div>
+
+                <div className="admin-form-group">
+                  <label>Stock</label>
+
+                  <input
+                    type="number"
+                    name="stock"
+                    value={form.stock}
+                    onChange={handleChange}
+                    placeholder="0"
+                    required
+                  />
+                </div>
+
+              </div>
+
+              <div className="admin-form-group">
+                <label>Image URL</label>
+
+                <input
+                  name="image"
+                  value={form.image}
+                  onChange={handleChange}
+                  placeholder="https://..."
+                />
+              </div>
+
+              <div className="admin-form-group">
+                <label>Description</label>
+
+                <textarea
+                  name="description"
+                  value={form.description}
+                  onChange={handleChange}
+                  placeholder="Enter product description"
+                  rows="4"
+                />
+              </div>
+
+              <div className="admin-form-actions">
+
+                <button
+                  type="button"
+                  className="admin-secondary-button"
+                  onClick={closeForm}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="admin-primary-button"
+                >
+                  {editingId
+                    ? "Update Product"
+                    : "Create Product"}
+                </button>
+
+              </div>
+
+            </form>
+          </div>
+        )}
+
+        {/* Products */}
+        <div className="admin-products-card">
+
+          <div className="admin-list-header">
+            <div>
+              <span>PRODUCT CATALOG</span>
+              <h2>All Products</h2>
+            </div>
+
+            <div className="admin-product-count">
+              {products.length} Products
+            </div>
+          </div>
+
+          {error ? (
+            <div className="admin-empty">
+              <h3>Unable to load products</h3>
+              <p>{error}</p>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="admin-empty">
+              <div>🛍️</div>
+              <h3>No Products Found</h3>
+              <p>Add your first product to your store.</p>
+
+              <button
+                className="admin-primary-button"
+                onClick={openAddForm}
+              >
+                + Add Product
+              </button>
+            </div>
+          ) : (
+            <div className="admin-products-table-wrapper">
+
+              <table className="admin-products-table">
+
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Rating</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {products.map((product) => (
+                    <tr key={product._id}>
+
+                      <td>
+                        <div className="admin-product-info">
+
+                          <img
+                            src={
+                              product.image ||
+                              "https://via.placeholder.com/60"
+                            }
+                            alt={product.name}
+                          />
+
+                          <div>
+                            <strong>
+                              {product.name}
+                            </strong>
+
+                            <small>
+                              ID:{" "}
+                              {product._id.slice(-8)}
+                            </small>
+                          </div>
+
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className="admin-category-badge">
+                          {product.category}
+                        </span>
+                      </td>
+
+                      <td>
+                        <strong>
+                          ₹
+                          {Number(
+                            product.price
+                          ).toLocaleString("en-IN")}
+                        </strong>
+                      </td>
+
+                      <td>
+                        <span
+                          className={
+                            product.stock > 0
+                              ? "stock-good"
+                              : "stock-out"
+                          }
+                        >
+                          {product.stock > 0
+                            ? `${product.stock} in stock`
+                            : "Out of stock"}
+                        </span>
+                      </td>
+
+                      <td>
+                        ⭐ {product.rating || 0}
+                      </td>
+
+                      <td>
+                        <div className="admin-table-actions">
+
+                          <button
+                            className="admin-edit-button"
+                            onClick={() =>
+                              openEditForm(product)
+                            }
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            className="admin-delete-button"
+                            onClick={() =>
+                              handleDelete(product._id)
+                            }
+                          >
+                            Delete
+                          </button>
+
+                        </div>
+                      </td>
+
+                    </tr>
+                  ))}
+                </tbody>
+
+              </table>
+
+            </div>
           )}
+
         </div>
+
       </div>
     </div>
   );

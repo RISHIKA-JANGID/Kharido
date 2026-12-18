@@ -1,68 +1,62 @@
-
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API_URL from "../config";
 
 function Checkout() {
   const navigate = useNavigate();
 
-  const user = JSON.parse(
-    localStorage.getItem("user")
-  );
-
+  const user = JSON.parse(localStorage.getItem("user"));
   const userId = user?.id;
+  const token = localStorage.getItem("token");
 
   const [cart, setCart] = useState(null);
-
-  const [address, setAddress] =
-    useState({
-      name: "",
-      phone: "",
-      address: "",
-      city: "",
-      state: "",
-      pincode: ""
-    });
-
-  const [paymentMethod, setPaymentMethod] =
-    useState("Cash on Delivery");
-
-  const [loading, setLoading] =
+  const [loading, setLoading] = useState(true);
+  const [placingOrder, setPlacingOrder] =
     useState(false);
 
+  const [form, setForm] = useState({
+    name: user?.name || "",
+    phone: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: ""
+  });
+
   useEffect(() => {
-    if (!userId) return;
-
     const fetchCart = async () => {
-      try {
-        const token =
-          localStorage.getItem("token");
+      if (!userId) {
+        setLoading(false);
+        return;
+      }
 
+      try {
         const response = await fetch(
-          `${API_URL}/api/cart/${userId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          }
+          `${API_URL}/api/cart/${userId}`
         );
 
         const data =
           await response.json();
 
-        if (response.ok) {
-          setCart(data);
-        } else {
-          alert(
+        if (!response.ok) {
+          throw new Error(
             data.message ||
-              "Unable to load cart."
+              "Unable to fetch cart"
           );
         }
+
+        setCart(data);
       } catch (error) {
         console.error(
           "Checkout cart error:",
           error
         );
+
+        setCart({
+          products: []
+        });
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -70,36 +64,25 @@ function Checkout() {
   }, [userId]);
 
   const handleChange = (event) => {
-    setAddress({
-      ...address,
-      [event.target.name]:
-        event.target.value
-    });
+    const { name, value } = event.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value
+    }));
   };
 
-  const placeOrder = async (event) => {
+  const handlePlaceOrder = async (event) => {
     event.preventDefault();
 
-    if (!userId) {
+    if (!userId || !token) {
       alert("Please login first.");
       navigate("/login");
       return;
     }
 
     if (
-      !cart ||
-      !cart.products ||
-      cart.products.length === 0
-    ) {
-      alert("Your cart is empty.");
-      navigate("/cart");
-      return;
-    }
-
-    if (
-      !/^\d{10}$/.test(
-        address.phone
-      )
+      !/^\d{10}$/.test(form.phone)
     ) {
       alert(
         "Please enter a valid 10-digit phone number."
@@ -108,9 +91,7 @@ function Checkout() {
     }
 
     if (
-      !/^\d{6}$/.test(
-        address.pincode
-      )
+      !/^\d{6}$/.test(form.pincode)
     ) {
       alert(
         "Please enter a valid 6-digit pincode."
@@ -118,14 +99,20 @@ function Checkout() {
       return;
     }
 
-    try {
-      setLoading(true);
+    const cartProducts =
+      cart?.products || [];
 
-      const token =
-        localStorage.getItem("token");
+    if (cartProducts.length === 0) {
+      alert("Your cart is empty.");
+      navigate("/cart");
+      return;
+    }
+
+    try {
+      setPlacingOrder(true);
 
       const products =
-        cart.products.map((item) => ({
+        cartProducts.map((item) => ({
           productId:
             item.productId._id,
           quantity:
@@ -136,18 +123,20 @@ function Checkout() {
         `${API_URL}/api/orders`,
         {
           method: "POST",
+
           headers: {
             "Content-Type":
               "application/json",
             Authorization:
               `Bearer ${token}`
           },
+
           body: JSON.stringify({
             userId,
             products,
-            paymentMethod,
-            shippingAddress:
-              address
+            paymentMethod:
+              "Cash on Delivery",
+            shippingAddress: form
           })
         }
       );
@@ -158,7 +147,7 @@ function Checkout() {
       if (!response.ok) {
         alert(
           data.message ||
-            "Unable to place order."
+            "Unable to place order"
         );
         return;
       }
@@ -175,203 +164,456 @@ function Checkout() {
       );
 
       alert(
-        "Unable to connect to server."
+        "Something went wrong. Please try again."
       );
     } finally {
-      setLoading(false);
+      setPlacingOrder(false);
     }
   };
 
-  if (!userId) {
+  if (loading) {
     return (
-      <div className="checkout">
-        <h1>Checkout</h1>
-
-        <p>Please login first.</p>
-
-        <button
-          onClick={() =>
-            navigate("/login")
-          }
-        >
-          Login
-        </button>
-      </div>
+      <main className="checkout-loading">
+        <div className="loading-spinner"></div>
+        <p>
+          Loading checkout...
+        </p>
+      </main>
     );
   }
 
-  if (!cart) {
+  if (!userId || !token) {
     return (
-      <div className="checkout-loading">
-        <h2>Loading checkout...</h2>
-      </div>
+      <main className="checkout-page">
+
+        <div className="cart-empty">
+
+          <div className="cart-empty-icon">
+            🔐
+          </div>
+
+          <h1>
+            Please Login
+          </h1>
+
+          <p>
+            You need to login before
+            placing an order.
+          </p>
+
+          <button
+            className="cart-shop-button"
+            onClick={() =>
+              navigate("/login")
+            }
+          >
+            Login to Continue →
+          </button>
+
+        </div>
+
+      </main>
     );
   }
 
-  const total = cart.products.reduce(
-    (sum, item) =>
-      sum +
-      item.productId.price *
-        item.quantity,
-    0
-  );
+  const cartProducts =
+    cart?.products || [];
+
+  if (cartProducts.length === 0) {
+    return (
+      <main className="checkout-page">
+
+        <div className="cart-empty">
+
+          <div className="cart-empty-icon">
+            🛒
+          </div>
+
+          <h1>
+            Your Cart is Empty
+          </h1>
+
+          <p>
+            Add some products before
+            proceeding to checkout.
+          </p>
+
+          <Link
+            to="/products"
+            className="cart-shop-button"
+          >
+            Start Shopping →
+          </Link>
+
+        </div>
+
+      </main>
+    );
+  }
+
+  const subtotal =
+    cartProducts.reduce(
+      (total, item) =>
+        total +
+        item.productId.price *
+          item.quantity,
+      0
+    );
+
+  const deliveryCharge =
+    subtotal >= 999
+      ? 0
+      : 49;
+
+  const total =
+    subtotal + deliveryCharge;
 
   return (
-    <div className="checkout">
-      <h1>Checkout</h1>
+    <main className="checkout-page">
 
-      <div className="checkout-container">
-        <form
-          className="checkout-form"
-          onSubmit={placeOrder}
-        >
-          <h2>Shipping Address</h2>
+      <div className="checkout-header">
 
-          <input
-            type="text"
-            name="name"
-            placeholder="Full Name"
-            value={address.name}
-            onChange={handleChange}
-            required
-          />
+        <div>
+          <span className="checkout-label">
+            KHARIDO CHECKOUT
+          </span>
 
-          <input
-            type="text"
-            name="phone"
-            placeholder="10-digit Phone Number"
-            value={address.phone}
-            onChange={handleChange}
-            maxLength="10"
-            required
-          />
+          <h1>
+            Secure Checkout
+          </h1>
 
-          <textarea
-            name="address"
-            placeholder="Address"
-            value={address.address}
-            onChange={handleChange}
-            required
-          />
+          <p>
+            Complete your details to
+            place your order.
+          </p>
+        </div>
 
-          <input
-            type="text"
-            name="city"
-            placeholder="City"
-            value={address.city}
-            onChange={handleChange}
-            required
-          />
+        <Link to="/cart">
+          ← Back to Cart
+        </Link>
 
-          <input
-            type="text"
-            name="state"
-            placeholder="State"
-            value={address.state}
-            onChange={handleChange}
-            required
-          />
+      </div>
 
-          <input
-            type="text"
-            name="pincode"
-            placeholder="6-digit Pincode"
-            value={address.pincode}
-            onChange={handleChange}
-            maxLength="6"
-            required
-          />
+      <form
+        className="checkout-layout"
+        onSubmit={handlePlaceOrder}
+      >
 
-          <h2>Payment Method</h2>
+        <div className="checkout-left">
 
-          <label className="payment-option">
-            <input
-              type="radio"
-              name="payment"
-              value="Cash on Delivery"
-              checked={
-                paymentMethod ===
-                "Cash on Delivery"
-              }
-              onChange={(event) =>
-                setPaymentMethod(
-                  event.target.value
-                )
-              }
-            />
+          <section className="checkout-section">
 
-            Cash on Delivery
-          </label>
+            <div className="checkout-section-header">
+              <span>1</span>
 
-          <label className="payment-option">
-            <input
-              type="radio"
-              name="payment"
-              value="Card / UPI"
-              checked={
-                paymentMethod ===
-                "Card / UPI"
-              }
-              onChange={(event) =>
-                setPaymentMethod(
-                  event.target.value
-                )
-              }
-            />
+              <div>
+                <h2>
+                  Delivery Address
+                </h2>
 
-            Card / UPI
-          </label>
+                <p>
+                  Where should we deliver
+                  your order?
+                </p>
+              </div>
+            </div>
+
+            <div className="checkout-form">
+
+              <div className="checkout-form-row">
+
+                <div className="checkout-field">
+
+                  <label htmlFor="name">
+                    Full Name
+                  </label>
+
+                  <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    value={form.name}
+                    onChange={handleChange}
+                    placeholder="Enter your full name"
+                    required
+                  />
+
+                </div>
+
+                <div className="checkout-field">
+
+                  <label htmlFor="phone">
+                    Phone Number
+                  </label>
+
+                  <input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    value={form.phone}
+                    onChange={handleChange}
+                    placeholder="10-digit mobile number"
+                    maxLength="10"
+                    required
+                  />
+
+                </div>
+
+              </div>
+
+              <div className="checkout-field">
+
+                <label htmlFor="address">
+                  Address
+                </label>
+
+                <textarea
+                  id="address"
+                  name="address"
+                  value={form.address}
+                  onChange={handleChange}
+                  placeholder="House no., street, area..."
+                  rows="3"
+                  required
+                ></textarea>
+
+              </div>
+
+              <div className="checkout-form-row">
+
+                <div className="checkout-field">
+
+                  <label htmlFor="city">
+                    City
+                  </label>
+
+                  <input
+                    id="city"
+                    name="city"
+                    type="text"
+                    value={form.city}
+                    onChange={handleChange}
+                    placeholder="Enter city"
+                    required
+                  />
+
+                </div>
+
+                <div className="checkout-field">
+
+                  <label htmlFor="state">
+                    State
+                  </label>
+
+                  <input
+                    id="state"
+                    name="state"
+                    type="text"
+                    value={form.state}
+                    onChange={handleChange}
+                    placeholder="Enter state"
+                    required
+                  />
+
+                </div>
+
+                <div className="checkout-field">
+
+                  <label htmlFor="pincode">
+                    Pincode
+                  </label>
+
+                  <input
+                    id="pincode"
+                    name="pincode"
+                    type="text"
+                    value={form.pincode}
+                    onChange={handleChange}
+                    placeholder="6-digit pincode"
+                    maxLength="6"
+                    required
+                  />
+
+                </div>
+
+              </div>
+
+            </div>
+
+          </section>
+
+          <section className="checkout-section">
+
+            <div className="checkout-section-header">
+
+              <span>2</span>
+
+              <div>
+                <h2>
+                  Payment Method
+                </h2>
+
+                <p>
+                  Select your preferred
+                  payment method.
+                </p>
+              </div>
+
+            </div>
+
+            <div className="payment-option">
+
+              <input
+                type="radio"
+                checked
+                readOnly
+              />
+
+              <div>
+                <strong>
+                  Cash on Delivery
+                </strong>
+
+                <small>
+                  Pay when your order
+                  arrives.
+                </small>
+              </div>
+
+            </div>
+
+            <div className="checkout-security">
+
+              <span>🔒</span>
+
+              <div>
+                <strong>
+                  Secure & Safe
+                </strong>
+
+                <small>
+                  Your personal information
+                  is protected.
+                </small>
+              </div>
+
+            </div>
+
+          </section>
+
+        </div>
+
+        <aside className="checkout-summary">
+
+          <h2>
+            Order Summary
+          </h2>
+
+          <div className="checkout-items">
+
+            {cartProducts.map(
+              (item) => (
+                <div
+                  className="checkout-item"
+                  key={
+                    item.productId._id
+                  }
+                >
+
+                  <img
+                    src={
+                      item.productId.image
+                    }
+                    alt={
+                      item.productId.name
+                    }
+                  />
+
+                  <div>
+
+                    <strong>
+                      {item.productId.name}
+                    </strong>
+
+                    <small>
+                      Qty: {item.quantity}
+                    </small>
+
+                  </div>
+
+                  <span>
+                    ₹
+                    {item.productId.price *
+                      item.quantity}
+                  </span>
+
+                </div>
+              )
+            )}
+
+          </div>
+
+          <div className="cart-summary-row">
+
+            <span>
+              Subtotal
+            </span>
+
+            <span>
+              ₹{subtotal}
+            </span>
+
+          </div>
+
+          <div className="cart-summary-row">
+
+            <span>
+              Delivery
+            </span>
+
+            <span>
+              {deliveryCharge === 0
+                ? "FREE"
+                : `₹${deliveryCharge}`}
+            </span>
+
+          </div>
+
+          <div className="cart-summary-divider"></div>
+
+          <div className="checkout-total">
+
+            <span>
+              Total
+            </span>
+
+            <strong>
+              ₹{total}
+            </strong>
+
+          </div>
 
           <button
             type="submit"
             className="place-order-button"
-            disabled={loading}
+            disabled={placingOrder}
           >
-            {loading
+            {placingOrder
               ? "Placing Order..."
-              : "Place Order"}
+              : "Place Order →"}
           </button>
-        </form>
 
-        <div className="checkout-summary">
-          <h2>Order Summary</h2>
+          <p>
+            By placing your order,
+            you agree to Kharido's
+            terms and conditions.
+          </p>
 
-          {cart.products.map(
-            (item) => (
-              <div
-                className="checkout-item"
-                key={
-                  item.productId._id
-                }
-              >
-                <span>
-                  {
-                    item.productId
-                      .name
-                  }{" "}
-                  × {item.quantity}
-                </span>
+        </aside>
 
-                <strong>
-                  ₹
-                  {item.productId.price *
-                    item.quantity}
-                </strong>
-              </div>
-            )
-          )}
+      </form>
 
-          <hr />
-
-          <div className="checkout-total">
-            <span>Total</span>
-            <strong>
-              ₹{total}
-            </strong>
-          </div>
-        </div>
-      </div>
-    </div>
+    </main>
   );
 }
 

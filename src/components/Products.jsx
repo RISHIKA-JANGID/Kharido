@@ -1,299 +1,204 @@
-
-import {
-  useEffect,
-  useState
-} from "react";
-import {
-  useSearchParams
-} from "react-router-dom";
-import ProductCard from "../components/ProductCard";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import API_URL from "../config";
 
 function Products() {
-  const [products, setProducts] =
-    useState([]);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const [error, setError] =
-    useState("");
-
-  const [searchParams, setSearchParams] =
-    useSearchParams();
-
-  const searchQuery =
-    searchParams.get("search") || "";
-
-  const category =
-    searchParams.get("category") || "";
-
-  const sort =
-    searchParams.get("sort") || "";
-
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await fetch(
-        `${API_URL}/api/products`
-      );
-
-      const data =
-        await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-            "Unable to fetch products"
-        );
-      }
-
-      setProducts(data);
-    } catch (error) {
-      console.error(
-        "Products error:",
-        error
-      );
-
-      setError(
-        "Unable to load products. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchProducts();
+    fetch(`${API_URL}/api/products`)
+      .then((response) => response.json())
+      .then((data) => {
+        setProducts(data);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error("Error fetching products:", error);
+        setLoading(false);
+      });
   }, []);
-
-  let filteredProducts =
-    products.filter((product) => {
-      const matchesSearch =
-        !searchQuery ||
-        product.name
-          ?.toLowerCase()
-          .includes(
-            searchQuery.toLowerCase()
-          );
-
-      const matchesCategory =
-        !category ||
-        product.category
-          ?.toLowerCase() ===
-          category.toLowerCase();
-
-      return (
-        matchesSearch &&
-        matchesCategory
-      );
-    });
-
-  if (sort === "price-low") {
-    filteredProducts.sort(
-      (a, b) =>
-        a.price - b.price
-    );
-  }
-
-  if (sort === "price-high") {
-    filteredProducts.sort(
-      (a, b) =>
-        b.price - a.price
-    );
-  }
-
-  if (sort === "rating") {
-    filteredProducts.sort(
-      (a, b) =>
-        (b.rating || 0) -
-        (a.rating || 0)
-    );
-  }
-
-  if (sort === "discount") {
-    filteredProducts.sort(
-      (a, b) =>
-        (b.discount || 0) -
-        (a.discount || 0)
-    );
-  }
-
-  const handleSort = (event) => {
-    const value =
-      event.target.value;
-
-    const newParams =
-      new URLSearchParams(
-        searchParams
-      );
-
-    if (value) {
-      newParams.set(
-        "sort",
-        value
-      );
-    } else {
-      newParams.delete("sort");
-    }
-
-    setSearchParams(newParams);
-  };
-
-  const clearFilters = () => {
-    setSearchParams({});
-  };
 
   if (loading) {
     return (
-      <div className="products-page">
+      <section className="products">
+        <div className="products-header">
+          <div>
+            <span className="products-label">SHOP NOW</span>
+            <h2>Featured Products</h2>
+            <p>Discover our most popular products</p>
+          </div>
+        </div>
+
         <div className="products-loading">
-          <h2>
-            Loading products...
-          </h2>
+          <div className="loading-spinner"></div>
+          <p>Loading products...</p>
         </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="products-page">
-        <div className="products-error">
-          <h2>
-            {error}
-          </h2>
-
-          <button
-            onClick={fetchProducts}
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
+      </section>
     );
   }
 
   return (
-    <div className="products-page">
+    <section className="products">
+
+      {/* Header */}
+
       <div className="products-header">
+
         <div>
-          <h1>
-            {category
-              ? `${category} Products`
-              : searchQuery
-              ? `Search results for "${searchQuery}"`
-              : "All Products"}
-          </h1>
+          <span className="products-label">
+            SHOP NOW
+          </span>
 
-          <p>
-            {filteredProducts.length}{" "}
-            product
-            {filteredProducts.length !==
-            1
-              ? "s"
-              : ""}
-          </p>
-        </div>
-
-        <div className="products-sort">
-          <label htmlFor="sort">
-            Sort by:
-          </label>
-
-          <select
-            id="sort"
-            value={sort}
-            onChange={handleSort}
-          >
-            <option value="">
-              Default
-            </option>
-
-            <option value="price-low">
-              Price: Low to High
-            </option>
-
-            <option value="price-high">
-              Price: High to Low
-            </option>
-
-            <option value="rating">
-              Rating
-            </option>
-
-            <option value="discount">
-              Discount
-            </option>
-          </select>
-        </div>
-      </div>
-
-      {(searchQuery ||
-        category ||
-        sort) && (
-        <div className="products-filters">
-          {searchQuery && (
-            <span>
-              Search:{" "}
-              {searchQuery}
-            </span>
-          )}
-
-          {category && (
-            <span>
-              Category:{" "}
-              {category}
-            </span>
-          )}
-
-          {sort && (
-            <span>
-              Sorted
-            </span>
-          )}
-
-          <button
-            onClick={clearFilters}
-          >
-            Clear Filters
-          </button>
-        </div>
-      )}
-
-      {filteredProducts.length ===
-      0 ? (
-        <div className="products-empty">
           <h2>
-            No products found
+            Featured Products
           </h2>
 
           <p>
-            Try another search or
-            category.
+            Discover our most popular products
           </p>
+        </div>
 
-          <button
-            onClick={clearFilters}
-          >
-            View All Products
-          </button>
+        <Link
+          to="/products"
+          className="products-view-all"
+        >
+          View All →
+        </Link>
+
+      </div>
+
+
+      {/* Products */}
+
+      {products.length === 0 ? (
+
+        <div className="products-empty">
+          <div>🛍️</div>
+
+          <h3>
+            No products available
+          </h3>
+
+          <p>
+            Products will appear here once they are added.
+          </p>
         </div>
+
       ) : (
-        <div className="products-grid">
-          {filteredProducts.map(
-            (product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-              />
-            )
-          )}
+
+        <div className="product-container">
+
+          {products.map((product) => (
+
+            <div
+              className="product-card"
+              key={product._id}
+            >
+
+              {/* Image */}
+
+              <Link
+                to={`/product/${product._id}`}
+                className="product-card-image"
+              >
+
+                {product.discount > 0 && (
+                  <span className="product-discount">
+                    {product.discount}% OFF
+                  </span>
+                )}
+
+                <img
+                  src={product.image}
+                  alt={product.name}
+                  loading="lazy"
+                />
+
+              </Link>
+
+
+              {/* Product Info */}
+
+              <div className="product-card-info">
+
+                <span className="product-category">
+                  {product.category}
+                </span>
+
+                <Link
+                  to={`/product/${product._id}`}
+                  className="product-title"
+                >
+                  {product.name}
+                </Link>
+
+
+                {/* Rating */}
+
+                <div className="product-rating">
+
+                  <span className="product-rating-stars">
+                    {"★".repeat(
+                      Math.round(product.rating || 0)
+                    )}
+                  </span>
+
+                  <span className="product-rating-number">
+                    {product.rating || 0}
+                  </span>
+
+                </div>
+
+
+                {/* Price */}
+
+                <div className="product-price-row">
+
+                  <span className="product-price">
+                    ₹{product.price}
+                  </span>
+
+                  {product.oldPrice && (
+                    <span className="product-old-price">
+                      ₹{product.oldPrice}
+                    </span>
+                  )}
+
+                </div>
+
+
+                {/* Buttons */}
+
+                <div className="product-card-actions">
+
+                  <Link
+                    to={`/product/${product._id}`}
+                    className="product-view-button"
+                  >
+                    View Details
+                  </Link>
+
+                  <Link
+                    to={`/product/${product._id}`}
+                    className="product-cart-button"
+                  >
+                    🛒
+                  </Link>
+
+                </div>
+
+              </div>
+
+            </div>
+
+          ))}
+
         </div>
+
       )}
-    </div>
+
+    </section>
   );
 }
 
